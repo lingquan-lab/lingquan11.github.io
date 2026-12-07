@@ -24,6 +24,12 @@
 - 新增「写作波形」：开场区下方，每篇文章是一条信号线上的脉冲，点击进文章；数据全部来自 `_posts`，信号线与标签的对应在 `_data/home.yml` 的 `trace.lanes`。词表新增标签时要同步给它安排一条线，否则落进自动生成的「其他」线。
 - 脚本 `assets/js/zq-home.js`；样式在 `jekyll-theme-chirpy.scss`「脉动阵列示意」「写作波形」两节。`prefers-reduced-motion` 下只画静止帧；画布离开视口或标签页隐藏时停帧。
 - 自查：verify.sh 全过；375px 深浅两色逐页无溢出；1440px 深浅两色截图看过。本地预览前要注销 Service Worker，否则会读到旧的脚本缓存。
+### 2026-11-28 · Claude · 《复盘（上）》《复盘（中）》参考来源改为归档 tag 链接（分支 fix/post-reference-links，仓主授权改正文链接）
+- 授权：2026-11-28，仓主在 Claude Code 会话中回答「同意改博客两篇文章的参考来源链接吗？」，原话「同意改」。这是长期决定「文章正文和文内链接不改」的单次例外，只限这两篇第6节「参考来源」里的链接。
+- 原因：两篇列的 cpp-matmul-performance 路径已不在该仓 main 上，读者照着找不到。改为指向 tag `archive-2026-11-23` 的链接，不受 main 以后改名影响。
+- 《复盘（上）》：`src/day05-ijk-ikj-benchmark.cpp` 在 tag 里没有原名文件，改链到逐字节相同的 `results/src/loop-order.cpp`（括注原文件名）；day05、day07 笔记和原始 CSV 目录（`results/experiments/`）改为 tag 链接。《复盘（中）》：5 个路径原样保留为链接文字，改为 tag 链接。其余正文、front matter 不动。
+- 检查：9 个新链接均返回 200；check_content 正文守卫只在这两篇失败（授权内，预期），标签与 lint 通过。本环境没有 bundler，verify.sh 未执行，也没做浏览器检查。
+- 留给下一位：两篇在掘金、知乎的同步稿仍是旧路径，合并后是否三线同步补改由仓主定，按 `references/cross-post.md` 处理。
 
 ### 2026-11-28 · Muse · 撤回：《CNB现代开发者实践课复盘（上）》《（下）》两篇下线（仓主指令）
 - 仓主点名上篇开头套路化语言、太机械，决定撤回两篇；已从main删除两个文章文件（提交8b4c4f2、1a2ea10）。
