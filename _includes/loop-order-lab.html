@@ -1,0 +1,40 @@
+{%- comment -%}
+  实验台「循环顺序」：上半部分是 n = 8 的访存示意（逐步模拟三种循环写法读 B 矩阵的顺序），
+  下半部分是实测（_data/loop_lab.yml，逐条照抄 cpp-matmul-performance 的原始 CSV）。
+  交互由 assets/js/zq-loop-lab.js 完成。可以在任何页面或文章里 {% include loop-order-lab.html %}，一页只放一个。
+  HTML 行首不要缩进，否则 Markdown 会把它当代码块。
+{%- endcomment -%}
+{%- assign L = site.data.loop_lab -%}
+<div class="zq-lab" data-zq-lab>
+<div class="zq-lab-bar">
+<div class="zq-seg" data-zq-mode aria-label="循环写法"><button type="button" data-v="ijk">ijk</button><button type="button" data-v="ikj" aria-pressed="true">ikj</button><button type="button" data-v="blocked">分块</button></div>
+<div class="zq-lab-ctl"><button type="button" class="zq-lab-btn" data-act="play">播放</button><button type="button" class="zq-lab-btn" data-act="step">单步</button><button type="button" class="zq-lab-btn" data-act="reset">重来</button><span class="zq-seg zq-seg-sm" data-zq-speed aria-label="速度"><button type="button" data-v="6">慢</button><button type="button" data-v="32" aria-pressed="true">中</button><button type="button" data-v="180">快</button></span></div>
+</div>
+<div class="zq-lab-stage">
+<div class="zq-lab-code" data-zq-code aria-live="off"></div>
+<div class="zq-lab-mats" data-zq-mats></div>
+</div>
+<div class="zq-lab-mem">
+<div class="zq-lab-cap"><span>B 在内存里：按行挨着放，B[0][0] → B[7][7]</span><span class="zq-lab-stride" data-zq-stride>&nbsp;</span></div>
+<div class="zq-lab-strip" data-zq-strip></div>
+</div>
+<div class="zq-lab-trace">
+<div class="zq-lab-cap"><span>B 的地址轨迹：横轴是第几次乘加，纵轴是读到的地址</span><span>地址连续（+1）的占 <b data-zq-contig>—</b></span></div>
+<canvas data-zq-trace role="img" aria-label="B 矩阵访问地址随乘加次数变化的散点图"></canvas>
+</div>
+<p class="zq-lab-note">示意规模 n = 8，分块示意用 b = 4（实测用 16、32、64）。图里只有代码决定的<b>地址规律</b>，不是缓存命中率：命中率要用性能计数器测，复盘里没有测，这里也不下这个结论。</p>
+<div class="zq-lab-measured">
+<div class="zq-lab-mhead">
+<div><span class="zq-eyebrow">实测</span><span class="zq-lab-meta">{{ L.machine }} · {{ L.timing }}</span></div>
+<div class="zq-seg zq-seg-sm" data-zq-size aria-label="矩阵阶数"><button type="button" data-v="64">n = 64</button><button type="button" data-v="128" aria-pressed="true">n = 128</button><button type="button" data-v="256">n = 256</button></div>
+</div>
+<div class="zq-lab-headline" data-zq-headline></div>
+<div class="zq-lab-chart" data-zq-chart></div>
+<div class="zq-lab-racehead"><span>一次乘法跑完要多久（按实测中位数等比放慢）</span><button type="button" class="zq-lab-btn" data-act="race">比一比</button></div>
+<div class="zq-lab-race" data-zq-race></div>
+<p class="zq-lab-src" data-zq-src></p>
+</div>
+<noscript><p>交互部分需要 JavaScript。实测数字见<a href="{{ L.post | relative_url }}">《矩阵乘法复盘（上）》</a>表1、表2。</p></noscript>
+<script type="application/json">{"post":{{ L.post | relative_url | jsonify }},"loop_order":{{ L.loop_order | jsonify }},"blocking":{{ L.blocking | jsonify }}}</script>
+</div>
+<script defer src="{{ '/assets/js/zq-loop-lab.js' | relative_url }}"></script>
