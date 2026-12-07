@@ -403,10 +403,106 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
 
   .zq-hero-sub {
     max-width: 40rem;
-    margin: 0 0 2rem;
+    margin: 0 0 1.6rem;
     color: #bdbdbd;
     font-size: 1.02rem;
     line-height: 1.7;
+  }
+}
+
+/* 开场区主体：左文右图。用容器查询，按开场区自身宽度切换，不受侧边栏、右栏影响 */
+.zq-hero {
+  container-type: inline-size;
+}
+
+.zq-hero-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+@container (min-width: 620px) {
+  .zq-hero-main {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+/* ---------- 脉动阵列示意（画布由 assets/js/zq-home.js 绘制） ---------- */
+.zq-array {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+
+  /* 画布背后一层很淡的绿光，像示波器屏幕 */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 8% 6% 22%;
+    background: radial-gradient(closest-side, rgb(118 185 0 / 10%), transparent);
+    pointer-events: none;
+  }
+
+  canvas {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 9 / 7;
+    cursor: crosshair;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #1e1e1e;
+    color: #8c8c8c;
+    font-family: $zq-mono;
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  &.is-probing .zq-array-status {
+    color: #76b900;
+  }
+
+  .zq-array-ctl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .zq-array-clk b {
+    color: #e6e6e6;
+    font-weight: 700;
+  }
+
+  button {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid #333333;
+    border-radius: 0;
+    background: transparent;
+    color: #bdbdbd;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      border-color: #76b900;
+      color: #76b900;
+    }
+
+    &[hidden] {
+      display: none;
+    }
   }
 }
 
@@ -414,7 +510,6 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
-  margin-bottom: 2rem;
   background: #2a2a2a; /* 用 1px 间隙做出分隔线 */
   border: 1px solid #2a2a2a;
 }
@@ -468,6 +563,151 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
   }
 }
 
+/* ---------- 数字的「测法与出处」面板（脚本见 zq-home.js 第 4 节） ---------- */
+.zq-stat-more {
+  margin-top: auto;
+  padding-top: 0.35rem;
+  color: #6f6f6f;
+  font-family: $zq-mono;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+
+  &::after {
+    content: ' +';
+    color: #76b900;
+    font-weight: 700;
+  }
+}
+
+.zq-stat:hover .zq-stat-more {
+  color: #a8a8a8;
+}
+
+.zq-stat[aria-expanded='true'] {
+  background: #111111;
+  border-bottom-color: #76b900;
+
+  .zq-stat-more {
+    color: #e6e6e6;
+
+    &::after {
+      content: ' −';
+    }
+  }
+}
+
+.zq-spec {
+  position: relative;
+  grid-column: 1 / -1;
+  order: 1;
+  padding: 1rem 1.25rem 0.95rem;
+  background: #050505;
+  border-top: 1px solid #76b900;
+  animation: zq-spec-in 0.22s ease-out;
+
+  &[hidden] {
+    display: none;
+  }
+
+  /* 指向被点那张卡片的小三角 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: var(--caret, 2rem);
+    width: 12px;
+    height: 12px;
+    background: #050505;
+    border-top: 1px solid #76b900;
+    border-left: 1px solid #76b900;
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 3.6rem minmax(0, 1fr);
+    gap: 0.4rem 1rem;
+    margin: 0 0 0.85rem;
+  }
+
+  dt {
+    color: #76b900;
+    font-family: $zq-mono;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.6;
+  }
+
+  dd {
+    margin: 0;
+    color: #cfcfcf;
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+}
+
+@keyframes zq-spec-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zq-spec {
+    animation: none;
+  }
+}
+
+.zq-spec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.7rem;
+
+  .zq-eyebrow {
+    margin: 0;
+    text-transform: none; /* 眉题默认全大写，会把单位 ns 变成 NS */
+  }
+}
+
+.zq-spec-close {
+  padding: 0 0.45rem;
+  border: 1px solid #333333;
+  border-radius: 0;
+  background: transparent;
+  color: #bdbdbd;
+  font-size: 1rem;
+  line-height: 1.4;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: #76b900;
+    color: #76b900;
+  }
+}
+
+.zq-spec-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid #222222;
+  font-size: 0.85rem;
+  font-weight: 700;
+
+  a {
+    color: #76b900 !important;
+    text-decoration: none !important;
+
+    &:hover {
+      text-decoration: underline !important;
+    }
+  }
+}
+
 @media (max-width: 575.98px) {
   .zq-hero {
     padding: 1.75rem 1.1rem 1.5rem;
@@ -476,6 +716,152 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
   .zq-stats {
     grid-template-columns: 1fr;
   }
+
+  .zq-stat {
+    order: calc(var(--i) * 2);
+  }
+
+  .zq-spec {
+    order: var(--zq-o, 99);
+
+    dl {
+      grid-template-columns: 1fr;
+      gap: 0.1rem;
+    }
+
+    dd {
+      margin-bottom: 0.45rem;
+    }
+  }
+}
+
+/* ---------- 首页：写作波形（每篇文章一个脉冲，assets/js/zq-home.js 画成 SVG） ---------- */
+.zq-trace {
+  position: relative;
+  margin: 0 0 2.5rem;
+  padding: 0.9rem 1rem 0.6rem;
+  background: var(--card-bg);
+  border: 1px solid var(--zq-line);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.zq-trace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.4rem;
+
+  .zq-eyebrow {
+    margin: 0;
+  }
+}
+
+.zq-trace-hint {
+  color: var(--text-muted-color);
+  font-family: $zq-mono;
+  font-size: 0.75rem;
+}
+
+.zq-trace-plot {
+  position: relative;
+  width: 100%;
+
+  svg {
+    display: block;
+    overflow: visible;
+  }
+
+  text {
+    fill: var(--text-muted-color);
+    font-family: $zq-mono;
+    font-size: 11px;
+  }
+
+  .zq-tr-label {
+    font-family: inherit;
+    font-size: 12px;
+  }
+
+  .zq-tr-clk-label {
+    font-family: $zq-mono;
+  }
+
+  .zq-tr-grid {
+    stroke: var(--zq-line);
+    stroke-dasharray: 2 4;
+  }
+
+  .zq-tr-clk {
+    fill: none;
+    stroke: var(--text-muted-color);
+    stroke-width: 1;
+    opacity: 0.45;
+  }
+
+  .zq-tr-sig {
+    fill: none;
+    stroke: var(--zq-accent-text);
+    stroke-width: 1.5;
+    stroke-linejoin: miter;
+  }
+
+  .zq-tr-pulse {
+    fill: var(--zq-accent-soft);
+    transition: fill 0.15s ease;
+  }
+
+  .zq-tr-pad {
+    fill: transparent;
+  }
+
+  .zq-tr-hit {
+    cursor: pointer;
+    outline: none;
+
+    &:hover .zq-tr-pulse,
+    &:focus-visible .zq-tr-pulse {
+      fill: var(--zq-accent);
+    }
+  }
+
+  .zq-tr-now {
+    stroke: var(--heading-color);
+    stroke-dasharray: 3 3;
+    opacity: 0.55;
+  }
+
+  .zq-tr-now-label {
+    fill: var(--heading-color);
+  }
+}
+
+.zq-trace-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: min(26rem, 100%);
+  padding: 0.35rem 0.6rem;
+  background: #000000;
+  border: 1px solid var(--zq-accent);
+  color: #e6e6e6;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.zq-trace-tip-date {
+  display: block;
+  color: #76b900;
+  font-family: $zq-mono;
+  font-size: 0.72rem;
 }
 
 /* ---------- 首页：置顶代表作做成大卡片 ---------- */
