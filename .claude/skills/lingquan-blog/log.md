@@ -22,6 +22,7 @@
 - 新增 `/lab/loop-order/`：上半是 n = 8 的访存示意（ijk、ikj、分块三种写法，循环顺序与 cpp-matmul-performance `results/src/blocking.cpp` 一致），逐步显示代码里的循环变量、A/B/C 被读写的格子、B 在内存里的位置和地址轨迹；下半是实测（分布图 + 按中位数等比放慢的赛跑）。
 - 实测数字在 `_data/loop_lab.yml`，从原始 CSV（`results/experiments/01-loop-order`、`02-blocking`）逐条照抄 `ms_per_multiply`；页面显示的中位数、6.85×/8.45×/9.38×、−2.1%/+11.0%/+14.0% 已逐项对照《复盘（上）》表1–3。
 - 页面只展示代码决定的地址规律（「地址连续的占比」），明确写了不是缓存命中率，与复盘里「没测计数器不下硬件结论」的口径一致。
+- 原始 CSV 链接按 #11 的约定指向 cpp-matmul-performance 的 tag `archive-2026-11-23`。
 - 组件 `_includes/loop-order-lab.html` 可在任何页面或文章里 include（一页一个）；文章正文仍由仓主决定是否插入。项目页 cpp-matmul 卡片加了一条「实验台：循环顺序」链接。
 - 自查：verify.sh 全过；375px 深浅两色 7 页无溢出；桌面与手机截图看过；赛跑与各尺寸数字用脚本核对过。
 ### 2026-11-28 · Claude · 《复盘（上）》《复盘（中）》参考来源改为归档 tag 链接（分支 fix/post-reference-links，仓主授权改正文链接）
