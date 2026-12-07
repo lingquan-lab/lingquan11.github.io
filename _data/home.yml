@@ -1,6 +1,8 @@
 # 首页开场区（_includes/home-hero.html 读取）。
 # 每个数字都必须能在已公开的文章、关于页或仓库里找到出处，source 写明出处，url 指向它。
 # 措辞贴着仓主关于页的说法写，改动前先对照 _tabs/about.md。
+# spec：点开数字后显示的「测法与出处」，每一行 { k: 项目, v: 内容 }，内容必须能在 refs 指向的文章或页面里逐字找到依据；
+#       没测过、没记录的就写「未记录」，不要补猜。refs：出处链接，url 以 / 开头的是站内链接。
 
 eyebrow: AI Infra · CUDA · 算子优化
 title: 记录所学，展示所做  # 仓主 2026-11-27 定稿，替换原来的「把学到的写下来，把做过的摆出来」
@@ -11,14 +13,44 @@ stats:
     label: 只换循环顺序，128 阶矩阵乘法加速（各尺寸跑 5 次）
     url: /2026/11/22/cpp-matmul-retrospective-1/
     source: 《矩阵乘法复盘（上）》、关于页
+    spec:
+      - { k: 比较, v: "同一程序、同一轮样本里的 ijk 与 ikj，n = 128" }
+      - { k: 机器, v: "Windows · Intel Core Ultra 7 255HX · Visual Studio 2026 18.11.1（IDE）· Release/x64；MSVC 工具集版本当时未记录" }
+      - { k: 计时, v: "只包 C 清零 + 乘法；矩阵初始化和结果校验在计时外" }
+      - { k: 次数, v: "每种写法 5 次取中位数，样本按奇偶交替先后顺序，防运行顺序带来偏差" }
+      - { k: 结果, v: "ijk 1.375541 ms ÷ ikj 0.162732 ms = 8.45×；同组 64 阶 6.85×、256 阶 9.38×" }
+      - { k: 正确性, v: "每条记录过 C[0][0]、校验和、逐元素比对三道检查，30 条全部 PASS" }
+      - { k: 边界, v: "只对当前实现、这台机器、64–256 阶成立；总耗时不能直接证明缓存命中变化" }
+    refs:
+      - { text: 《矩阵乘法复盘（上）》表1, url: /2026/11/22/cpp-matmul-retrospective-1/ }
+      - { text: 原始 CSV, url: "https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/results/experiments/01-loop-order/data/loop-order.csv" }
   - value: "1859"
     label: 1×4 脉动阵列综合出的单元数，无锁存器、无组合环、无警告
     url: /2026/11/08/systolic-mac-1x4/
     source: 《开学两个月小记录》、关于页
+    spec:
+      - { k: 对象, v: "1×4 脉动阵列核心模块（systolic_row + mac_pe）：权重固定、无符号 8 位输入、24 位累加、部分和双级寄存器对齐" }
+      - { k: 工具, v: "Yosys 通用综合" }
+      - { k: 结果, v: "1859 个单元、227 个触发器；无锁存器、无组合环、无警告；触发器数和 RTL 寄存器位宽逐位对得上" }
+      - { k: 验证, v: "Python 金标准模型独立对拍 + 自检 testbench，4 个定向用例（含满量程）功能仿真全过" }
+      - { k: 边界, v: "只是通用综合，没做工艺库映射、时序分析和布局布线；不等于 FPGA 布局布线后的资源占用" }
+    refs:
+      - { text: 《开学两个月小记录》, url: /2026/11/08/systolic-mac-1x4/ }
+      - { text: 关于页, url: /about/ }
   - value: "+0.049ns"
     label: FPGA 上板 Setup WNS，时序收敛，板上 4/4 用例实测通过
     url: /projects/
     source: 关于页、项目页
+    spec:
+      - { k: 器件, v: "正点原子达芬奇Pro，XC7A100T-FGG484-2" }
+      - { k: 工具, v: "Vivado 2020.2，impl_1，Route Design 最终报告" }
+      - { k: 约束, v: "系统时钟 50MHz（create_clock 20ns）" }
+      - { k: 结果, v: "Setup WNS +0.049ns、TNS 0.000ns，违例终点 0/764；Hold WHS +0.149ns" }
+      - { k: 收敛, v: "首次实现 WNS −0.158ns（5 条违例）；没改 RTL，换实现策略 Performance_ExplorePostRoutePhysOpt 后拉正" }
+      - { k: 上板, v: "4 组预置用例的串口报文与期望值逐字对上，4/4 通过" }
+    refs:
+      - { text: 《从RTL到上板验证》表4, url: /2026/11/23/1x4-systolic-mac-fpga/ }
+      - { text: 项目页, url: /projects/ }
 
 actions:
   - text: 查看项目

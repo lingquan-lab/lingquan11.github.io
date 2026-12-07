@@ -25,8 +25,32 @@
 {%- endif -%}
 </div>
 <div class="zq-stats">
+{%- comment -%}
+  数字卡片默认链到出处文章；有 spec 的卡片由脚本升级成「点开看测法与出处」的开关，面板就是下面的 .zq-spec。
+  面板也是网格里的一格（占满一行）：宽屏排在三个数字下面，窄屏由脚本把它排到被点的那张卡片后面。
+{%- endcomment -%}
 {%- for s in h.stats -%}
-<a class="zq-stat" href="{{ s.url | relative_url }}"><span class="zq-stat-value">{{ s.value }}</span><span class="zq-stat-label">{{ s.label }}</span></a>
+<a class="zq-stat" href="{{ s.url | relative_url }}" style="--i: {{ forloop.index0 }}"{% if s.spec %} data-zq-spec="zq-spec-{{ forloop.index0 }}"{% endif %}><span class="zq-stat-value">{{ s.value }}</span><span class="zq-stat-label">{{ s.label }}</span>{% if s.spec %}<span class="zq-stat-more" aria-hidden="true">测法与出处</span>{% endif %}</a>
+{%- endfor -%}
+{%- for s in h.stats -%}
+{%- if s.spec -%}
+<div class="zq-spec" id="zq-spec-{{ forloop.index0 }}" role="region" aria-label="{{ s.value }} 的测法与出处" hidden>
+<div class="zq-spec-head"><span class="zq-eyebrow">测法与出处 · {{ s.value }}</span><button type="button" class="zq-spec-close" aria-label="收起">×</button></div>
+<dl>
+{%- for r in s.spec -%}
+<dt>{{ r.k }}</dt><dd>{{ r.v }}</dd>
+{%- endfor -%}
+</dl>
+{%- if s.refs.size > 0 -%}
+<div class="zq-spec-refs">
+{%- for l in s.refs -%}
+{%- assign first = l.url | slice: 0 -%}
+<a href="{% if first == '/' %}{{ l.url | relative_url }}{% else %}{{ l.url }}{% endif %}">{{ l.text }} <span aria-hidden="true">›</span></a>
+{%- endfor -%}
+</div>
+{%- endif -%}
+</div>
+{%- endif -%}
 {%- endfor -%}
 </div>
 </section>

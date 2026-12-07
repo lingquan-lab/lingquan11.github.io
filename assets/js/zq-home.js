@@ -3,6 +3,7 @@
  *   1. 脉动阵列示意：权重固定（weight-stationary）阵列的数据流，开场区右侧画布
  *   2. 大数字读数：首次显示时像仪表读数一样"稳定"到真实值（值本身就写在 HTML 里，脚本不改）
  *   3. 写作波形：每篇文章画成信号线上的一个脉冲
+ *   4. 数字的「测法与出处」面板
  * 尊重 prefers-reduced-motion：只画静止帧、不跑读数动画。画布离开视口或标签页隐藏时停帧。
  */
 (function () {
@@ -494,7 +495,76 @@
     }
   }
 
+  /* ------------------------------------------------------------------
+   * 4. 数字的「测法与出处」：点数字展开面板，再点或按 Esc 收起
+   * 没有脚本时卡片仍是普通链接，直接去出处文章；Ctrl/⌘/中键点击也照常在新标签打开。
+   * ------------------------------------------------------------------ */
+  function initSpecs(grid) {
+    var stats = Array.prototype.slice.call(grid.querySelectorAll('.zq-stat[data-zq-spec]'));
+    if (!stats.length) return;
+    var open = null; // 当前展开的卡片
+
+    function place(stat, panel) {
+      // 宽屏：面板顶上的小三角对准被点的卡片；窄屏：面板排到这张卡片后面
+      var g = grid.getBoundingClientRect(), r = stat.getBoundingClientRect();
+      panel.style.setProperty('--caret', Math.round(r.left - g.left + r.width / 2) + 'px');
+      panel.style.setProperty('--zq-o', stats.indexOf(stat) * 2 + 1);
+    }
+
+    function close(focusBack) {
+      if (!open) return;
+      var panel = document.getElementById(open.getAttribute('data-zq-spec'));
+      panel.hidden = true;
+      open.setAttribute('aria-expanded', 'false');
+      if (focusBack) open.focus();
+      open = null;
+    }
+
+    function toggle(stat) {
+      var same = open === stat;
+      close(false);
+      if (same) return;
+      var panel = document.getElementById(stat.getAttribute('data-zq-spec'));
+      place(stat, panel);
+      panel.hidden = false;
+      stat.setAttribute('aria-expanded', 'true');
+      open = stat;
+    }
+
+    stats.forEach(function (stat) {
+      var id = stat.getAttribute('data-zq-spec');
+      var panel = document.getElementById(id);
+      if (!panel) return;
+      stat.setAttribute('role', 'button');
+      stat.setAttribute('aria-expanded', 'false');
+      stat.setAttribute('aria-controls', id);
+      stat.addEventListener('click', function (e) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        toggle(stat);
+      });
+      stat.addEventListener('keydown', function (e) {
+        if (e.key === ' ') {
+          e.preventDefault();
+          toggle(stat);
+        }
+      });
+      panel.querySelector('.zq-spec-close').addEventListener('click', function () {
+        close(true);
+      });
+    });
+
+    grid.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && open) close(true);
+    });
+    window.addEventListener('resize', function () {
+      if (open) place(open, document.getElementById(open.getAttribute('data-zq-spec')));
+    });
+  }
+
   function boot() {
+    var grid = document.querySelector('.zq-hero .zq-stats');
+    if (grid) initSpecs(grid);
     var fig = document.querySelector('[data-zq-array]');
     if (fig) initArray(fig);
     settleNumbers(document.querySelectorAll('.zq-hero .zq-stat-value'));
