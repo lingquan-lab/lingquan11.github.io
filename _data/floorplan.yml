@@ -1,0 +1,61 @@
+# 项目页「版图总览」（_includes/project-floorplan.html 读取，连线与交互见 assets/js/zq-floorplan.js）。
+# 把项目画成一块芯片：区域像电源域，项目是宏模块，连线是文章里写明的关系。
+# 规则（与全站一致：不编事实）：
+#   - 模块要么用 project 指向 _data/projects.yml 里某个项目的 id（标题、状态、数字都从那里取），
+#     要么是计划/预留（planned: true），title、note 必须能在 source 写的公开页面里找到原话或原意。
+#   - 计划模块的徽标默认写「计划」，可用 badge 改（例如「预留」）。
+#   - 每条连线都要有 source，label 用文章里的说法；没出处的关系不画。dir: none 表示不分方向。
+#   - col、row 是 CSS 网格线（12 列 × 5 行；第 1、4 行是区域标题行）。窄屏时按本文件里的顺序上下排。
+#   - 项目状态变了只改 projects.yml；新项目上站时，在这里给它找个位置。
+die: LQ-01
+items:
+  - { kind: region, label: "PD_SW · 软件侧：C++ 性能工程", col: "1 / 6", row: "1 / 4" }
+  - { kind: block, inst: u_matmul, project: cpp-matmul, col: "1 / 6", row: "2 / 3" }
+  - kind: block
+    inst: u_simd
+    planned: true
+    title: SIMD 内核
+    note: 计划：矩阵乘法 SIMD 内核，项目收尾
+    url: "#p-cpp-matmul"
+    source: _data/milestones.yml 的 2026-12 计划节点
+    col: "1 / 6"
+    row: "3 / 4"
+  - { kind: region, label: "PD_HW · 硬件侧：数字 IC 与 FPGA", col: "6 / 13", row: "1 / 4" }
+  - { kind: block, inst: u_mac1x4, project: mac-1x4, col: "6 / 9", row: "2 / 3" }
+  - { kind: block, inst: u_fpga, project: fpga, col: "9 / 13", row: "2 / 3" }
+  - { kind: block, inst: u_asic2x2, project: asic-2x2, col: "6 / 9", row: "3 / 4" }
+  - kind: block
+    inst: u_array4x4
+    planned: true
+    title: 4×4 脉动阵列
+    note: 停在规格定版
+    url: /2026/11/23/1x4-systolic-mac-fpga/
+    source: 《1×4脉动阵列乘加单元：从RTL到上板验证》开头「4×4目前停在规格定版」
+    col: "9 / 13"
+    row: "3 / 4"
+  - { kind: region, label: "RSVD · AI Infra", col: "1 / 6", row: "4 / 6" }
+  - kind: block
+    inst: u_cuda
+    planned: true
+    badge: 预留
+    title: CUDA 算子
+    note: 收尾 cpp 矩乘仓库后，主线转到 AI Infra，先从 CUDA 算子做起
+    url: /2026/11/22/systolic2x2-asic-backend/
+    source: 《2×2脉动阵列数字IC后端全流程实录》开头；关于页「落点CUDA+算子优化」
+    col: "1 / 6"
+    row: "5 / 6"
+  - { kind: region, label: "PD_AUX · 工具与团队", col: "6 / 13", row: "4 / 6" }
+  - { kind: block, inst: u_explorer, project: ai-chip-explorer, col: "6 / 9", row: "5 / 6" }
+  - { kind: block, inst: u_rm_claw, project: robomaster, col: "9 / 13", row: "5 / 6" }
+
+wires:
+  - from: u_matmul
+    to: u_mac1x4
+    label: 同一负载：NPU 的矩阵乘
+    dir: none
+    source: 《项目起点》「面向NPU最核心的计算负载」；《开学两个月小记录》脉动阵列是「TPU与NPU的核心思路」
+  - { from: u_matmul, to: u_simd, label: 下一步, source: _data/milestones.yml 的 2026-12 计划节点 }
+  - { from: u_simd, to: u_cuda, label: 收尾后转向, source: 《2×2脉动阵列数字IC后端全流程实录》开头 }
+  - { from: u_mac1x4, to: u_fpga, label: 上板, source: 《1×4…从RTL到上板验证》「随后补上FPGA板级封装、时序收敛和上板实测」 }
+  - { from: u_mac1x4, to: u_asic2x2, label: 扩规模, source: 《1×4…从RTL到上板验证》「先做1×4这一行……再考虑扩规模」 }
+  - { from: u_asic2x2, to: u_array4x4, label: 再扩, source: 《1×4…从RTL到上板验证》「4×4目前停在规格定版」 }

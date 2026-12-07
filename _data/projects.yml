@@ -4,8 +4,10 @@
 # metric：卡片上突出显示的一个数字（可省略）。image：卡片顶部照片 { path, alt }（可省略，图片先过 prep_image.py --kind cover）。
 # bullets 支持 **粗体** 和链接。
 # links 里 url 以 / 开头的是站内链接。
+# id：英文短名，不要改（版图总览和卡片锚点都靠它）；新增项目时起一个新的。
 
-- title: C++矩阵乘法性能分析与优化
+- id: cpp-matmul  # 卡片锚点 #p-cpp-matmul，版图总览（_data/floorplan.yml）按它引用
+  title: C++矩阵乘法性能分析与优化
   status: 进行中
   status_kind: active
   meta: 2026年10月起 · 计划12月10日前收尾
@@ -22,7 +24,8 @@
     - { text: 复盘（上）, url: /2026/11/22/cpp-matmul-retrospective-1/ }
     - { text: 复盘（中）, url: /2026/11/24/cpp-matmul-retrospective-2/ }
 
-- title: 2×2脉动阵列ASIC后端全流程
+- id: asic-2x2  # 卡片锚点 #p-asic-2x2，版图总览（_data/floorplan.yml）按它引用
+  title: 2×2脉动阵列ASIC后端全流程
   status: 已完成
   status_kind: done
   meta: 2026年11月
@@ -38,7 +41,8 @@
     - { text: "GitHub：systolic2x2-asic-backend", url: "https://github.com/lingquan11/systolic2x2-asic-backend" }
     - { text: 后端全流程实录, url: /2026/11/22/systolic2x2-asic-backend/ }
 
-- title: 1×4脉动阵列乘加单元
+- id: mac-1x4  # 卡片锚点 #p-mac-1x4，版图总览（_data/floorplan.yml）按它引用
+  title: 1×4脉动阵列乘加单元
   status: 已完成
   status_kind: done
   meta: 独立完成
@@ -53,7 +57,8 @@
     - { text: "GitHub：systolic-mac-1x4", url: "https://github.com/lingquan11/systolic-mac-1x4" }
     - { text: 开学两个月小记录, url: /2026/11/08/systolic-mac-1x4/ }
 
-- title: FPGA上板验证
+- id: fpga  # 卡片锚点 #p-fpga，版图总览（_data/floorplan.yml）按它引用
+  title: FPGA上板验证
   status: 已完成
   status_kind: done
   meta: 2026年11月14日 · 正点原子达芬奇Pro（XC7A100T）
@@ -67,7 +72,8 @@
   links:
     - { text: "长文实录：从RTL到上板验证", url: /2026/11/23/1x4-systolic-mac-fpga/ }
 
-- title: ai-chip-explorer：科研方向探索 Skill
+- id: ai-chip-explorer  # 卡片锚点 #p-ai-chip-explorer，版图总览（_data/floorplan.yml）按它引用
+  title: ai-chip-explorer：科研方向探索 Skill
   status: 第一版已开源
   status_kind: open
   meta: 持续完善中
@@ -79,7 +85,8 @@
     - { text: "GitHub：ai-chip-explorer", url: "https://github.com/lingquan11/ai-chip-explorer" }
     - { text: 开源说明, url: /2026/10/29/ai-chip-explorer/ }
 
-- title: RoboMaster 3SE战队电控组
+- id: robomaster  # 卡片锚点 #p-robomaster，版图总览（_data/floorplan.yml）按它引用
+  title: RoboMaster 3SE战队电控组
   status: 机械爪分组
   status_kind: team
   meta: ""

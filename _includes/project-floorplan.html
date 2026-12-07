@@ -1,0 +1,51 @@
+{%- comment -%}
+  项目页「版图总览」：数据在 _data/floorplan.yml（位置、计划模块、连线），项目本身的标题、状态、数字取自 _data/projects.yml。
+  模块和区域在这里排成 CSS 网格；连线由 assets/js/zq-floorplan.js 按模块实际位置画成 SVG，并负责悬停高亮。
+  没有脚本时：模块照常显示，每个模块底部用文字列出它的连接。HTML 行首不要缩进，否则 Markdown 会把它当代码块。
+{%- endcomment -%}
+{%- assign F = site.data.floorplan -%}
+<div class="fp" data-zq-fp>
+<div class="fp-legend" aria-hidden="true"><span class="fp-key fp-k-active">进行中</span><span class="fp-key fp-k-done">已完成</span><span class="fp-key fp-k-open">已开源</span><span class="fp-key fp-k-team">团队</span><span class="fp-key fp-k-planned">计划 / 预留</span></div>
+<div class="fp-die">
+<div class="fp-grid">
+{%- for it in F.items -%}
+{%- if it.kind == 'region' -%}
+<div class="fp-region" style="grid-column: {{ it.col }}; grid-row: {{ it.row }}"><span>{{ it.label }}</span></div>
+{%- else -%}
+{%- if it.project -%}
+{%- assign p = site.data.projects | where: 'id', it.project | first -%}
+{%- assign kind = p.status_kind | default: 'done' -%}
+{%- assign title = p.title -%}
+{%- assign badge = p.status -%}
+{%- assign href = '#p-' | append: it.project -%}
+{%- else -%}
+{%- assign p = nil -%}
+{%- assign kind = 'planned' -%}
+{%- assign title = it.title -%}
+{%- assign badge = it.badge | default: '计划' -%}
+{%- assign first = it.url | slice: 0 -%}
+{%- if first == '/' -%}{%- assign href = it.url | relative_url -%}{%- else -%}{%- assign href = it.url -%}{%- endif -%}
+{%- endif -%}
+<a class="fp-block fp-{{ kind }}" href="{{ href }}" data-inst="{{ it.inst }}" style="grid-column: {{ it.col }}; grid-row: {{ it.row }}">
+<span class="fp-head"><span class="fp-inst">{{ it.inst }}</span><span class="fp-badge">{{ badge }}</span></span>
+<span class="fp-title">{{ title }}</span>
+{%- if p and p.metric -%}
+<span class="fp-metric"><b>{{ p.metric.value }}</b> {{ p.metric.label }}</span>
+{%- elsif it.note -%}
+<span class="fp-note">{{ it.note }}</span>
+{%- elsif p and p.meta != "" -%}
+<span class="fp-note">{{ p.meta }}</span>
+{%- endif -%}
+{%- assign outs = F.wires | where: 'from', it.inst -%}
+{%- if outs.size > 0 -%}
+<span class="fp-out">{% for w in outs %}<span>{% if w.dir == 'none' %}—{% else %}→{% endif %} {{ w.to }}（{{ w.label }}）</span>{% endfor %}</span>
+{%- endif -%}
+</a>
+{%- endif -%}
+{%- endfor -%}
+</div>
+</div>
+<div class="fp-status"><span class="fp-die-name">{{ F.die }} · {{ site.title }}</span><span data-fp-status aria-live="polite">悬停或聚焦一个模块，看它连着谁；点击跳到对应的项目卡片或出处。</span></div>
+<script type="application/json">{"wires":{{ F.wires | jsonify }}}</script>
+</div>
+<script defer src="{{ '/assets/js/zq-floorplan.js' | relative_url }}"></script>

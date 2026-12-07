@@ -1530,3 +1530,463 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
     font-size: 0.72rem;
   }
 }
+
+/* ==========================================================================
+   项目页「版图总览」（_includes/project-floorplan.html，脚本 assets/js/zq-floorplan.js）
+   像版图查看器里的一块裸片：密封环 + 焊盘环 + 对准标记，区域是虚线框，项目是带填充纹的宏模块。
+   与首页开场区一样，深浅两种模式下都是黑底。
+   ========================================================================== */
+.fp {
+  margin: 0.5rem 0 2.5rem;
+  container-type: inline-size;
+  color: #cfcfcf;
+}
+
+/* 图例是裸片上方的工具栏，和底部状态栏一起把版图框成一个查看器窗口 */
+.fp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  padding: 0.45rem 0.75rem;
+  background: #0d0d0d;
+  border: 1px solid #2c2c2c;
+  border-bottom: 0;
+  color: #8c8c8c;
+  font-family: $zq-mono;
+  font-size: 0.72rem;
+}
+
+.fp-key::before {
+  content: '';
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.1rem;
+  border: 1px solid #3a3a3a;
+  background: #0b0b0b;
+}
+
+.fp-k-active::before {
+  border-color: #76b900;
+  background: repeating-linear-gradient(45deg, rgb(118 185 0 / 45%) 0 1px, #0b0b0b 1px 4px);
+}
+
+.fp-k-done::before {
+  background: repeating-linear-gradient(45deg, #4a4a4a 0 1px, #0b0b0b 1px 4px);
+}
+
+.fp-k-open::before {
+  background: radial-gradient(#6a6a6a 1px, transparent 1.2px) 0 0 / 4px 4px, #0b0b0b;
+}
+
+.fp-k-team::before {
+  background: repeating-linear-gradient(0deg, #4a4a4a 0 1px, #0b0b0b 1px 4px);
+}
+
+.fp-k-planned::before {
+  border-style: dashed;
+  border-color: #5a5a5a;
+  background: transparent;
+}
+
+/* 裸片：外圈密封环（两道线），内圈焊盘环，四角绿色对准标记，底纹是金属走线网格 */
+.fp-die {
+  position: relative;
+  padding: 26px;
+  background:
+    radial-gradient(rgb(255 255 255 / 5%) 1px, transparent 1.2px) 0 0 / 12px 12px,
+    #050505;
+  border: 1px solid #2c2c2c;
+  box-shadow:
+    inset 0 0 0 5px #050505,
+    inset 0 0 0 6px #1f1f1f;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 11px;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(90deg, #262626 0 8px, transparent 8px 20px) top / 100% 5px no-repeat,
+      repeating-linear-gradient(90deg, #262626 0 8px, transparent 8px 20px) bottom / 100% 5px no-repeat,
+      repeating-linear-gradient(180deg, #262626 0 8px, transparent 8px 20px) left / 5px 100% no-repeat,
+      repeating-linear-gradient(180deg, #262626 0 8px, transparent 8px 20px) right / 5px 100% no-repeat;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+      linear-gradient(#76b900, #76b900) top left / 14px 2px no-repeat,
+      linear-gradient(#76b900, #76b900) top left / 2px 14px no-repeat,
+      linear-gradient(#76b900, #76b900) top right / 14px 2px no-repeat,
+      linear-gradient(#76b900, #76b900) top right / 2px 14px no-repeat,
+      linear-gradient(#76b900, #76b900) bottom left / 14px 2px no-repeat,
+      linear-gradient(#76b900, #76b900) bottom left / 2px 14px no-repeat,
+      linear-gradient(#76b900, #76b900) bottom right / 14px 2px no-repeat,
+      linear-gradient(#76b900, #76b900) bottom right / 2px 14px no-repeat;
+  }
+}
+
+.fp-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  /* 第 1、4 行专放区域标签，免得被模块挡住 */
+  grid-template-rows: 1.9rem minmax(6.2rem, auto) minmax(6.2rem, auto) 1.9rem minmax(5.6rem, auto);
+}
+
+/* 区域：虚线框，标签在左上角 */
+.fp-region {
+  margin: 3px;
+  border: 1px dashed #333333;
+  pointer-events: none;
+
+  span {
+    display: inline-block; /* 宽度贴着文字，连线文字避让时只躲开字本身 */
+    max-width: 100%;
+    padding: 0.3rem 0.55rem;
+    color: #8c8c8c;
+    font-family: $zq-mono;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 宏模块 */
+.fp-block {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.5rem 0.5rem 0.75rem; /* 上下留出的空隙是连线文字的走线通道 */
+  padding: 0.5rem 0.55rem 0.55rem;
+  background: repeating-linear-gradient(45deg, rgb(255 255 255 / 6%) 0 1px, #0b0b0b 1px 7px);
+  border: 1px solid #3a3a3a;
+  color: #cfcfcf !important;
+  text-decoration: none !important;
+  transition:
+    opacity 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover,
+  &:focus-visible,
+  &.is-self {
+    border-color: #76b900;
+    box-shadow: 0 0 0 1px #76b900;
+    outline: none;
+  }
+}
+
+.fp-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.1rem 0.4rem;
+}
+
+.fp-inst {
+  color: #8c8c8c;
+  font-family: $zq-mono;
+  font-size: 0.7rem;
+}
+
+.fp-badge {
+  flex: none;
+  padding: 0 0.35rem;
+  border: 1px solid #3a3a3a;
+  color: #a8a8a8;
+  font-size: 0.66rem;
+  line-height: 1.5;
+}
+
+.fp-title {
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.fp-metric,
+.fp-note {
+  color: #9a9a9a;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.fp-metric b {
+  margin-right: 0.2rem;
+  color: #76b900;
+  font-family: $zq-mono;
+  font-size: 0.95rem;
+}
+
+/* 连接的文字说明：没有连线可看时显示（窄屏或没有脚本）；脚本画好连线后给 .fp 加 is-wired，宽屏就隐藏 */
+.fp-out {
+  margin-top: 0.25rem;
+  color: #76b900;
+  font-family: $zq-mono;
+  font-size: 0.68rem;
+
+  span {
+    display: block;
+  }
+}
+
+.fp.is-wired .fp-out {
+  display: none;
+}
+
+/* 各种状态的填充纹 */
+.fp-active {
+  border-color: #76b900;
+  background: repeating-linear-gradient(45deg, rgb(118 185 0 / 22%) 0 1px, #0b0b0b 1px 7px);
+  animation: fp-pulse 2.4s ease-in-out infinite;
+
+  .fp-badge {
+    border-color: #76b900;
+    color: #76b900;
+  }
+}
+
+@keyframes fp-pulse {
+  50% {
+    box-shadow: 0 0 14px rgb(118 185 0 / 35%);
+  }
+}
+
+.fp-open {
+  background:
+    radial-gradient(rgb(255 255 255 / 12%) 1px, transparent 1.3px) 0 0 / 6px 6px,
+    #0b0b0b;
+}
+
+.fp-team {
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 6%) 0 1px, #0b0b0b 1px 7px);
+}
+
+.fp-planned {
+  background: rgb(5 5 5 / 70%);
+  border-style: dashed;
+  border-color: #4a4a4a;
+
+  .fp-title {
+    color: #b5b5b5;
+  }
+
+  .fp-badge {
+    border-style: dashed;
+  }
+}
+
+/* 正文链接的通用样式（.content a:not(.img-link):not(.anchor)）会去掉下边框，这里按状态补回来 */
+.fp .fp-die .fp-grid a.fp-block {
+  border-bottom: 1px solid #3a3a3a;
+
+  &.fp-active {
+    border-bottom-color: #76b900;
+  }
+
+  &.fp-planned {
+    border-bottom: 1px dashed #4a4a4a;
+  }
+
+  &:hover,
+  &:focus-visible,
+  &.is-self {
+    border-bottom-color: #76b900;
+  }
+}
+
+/* 连线：像金属走线，悬停时变绿并有信号流动 */
+.fp-wires {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.fp-wire-path {
+  fill: none;
+  stroke: #4a4a4a;
+  stroke-width: 2;
+}
+
+.fp-arrowhead {
+  fill: #4a4a4a;
+}
+
+.fp-wire-flow {
+  fill: none;
+  stroke: #76b900;
+  stroke-width: 2;
+  stroke-dasharray: 3 9;
+  opacity: 0;
+}
+
+.fp-pin {
+  fill: #6a6a6a;
+}
+
+.fp-wire-label {
+  fill: #8c8c8c;
+  font-family: $zq-mono;
+  font-size: 10.5px;
+  paint-order: stroke;
+  stroke: #050505;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* 放不下的连线文字：平时隐藏，高亮时带底色浮在上面 */
+.fp-wire-chip {
+  fill: #050505;
+  stroke: #76b900;
+  stroke-width: 1;
+  opacity: 0;
+}
+
+.fp-wire:not(.is-tight) .fp-wire-chip,
+.fp-wire.is-tight:not(.is-lit) .fp-wire-label {
+  display: none;
+}
+
+.fp-arrowhead-lit {
+  fill: #76b900;
+}
+
+.fp-wire.is-lit {
+  .fp-wire-chip {
+    opacity: 1;
+  }
+
+  .fp-wire-path {
+    stroke: #76b900;
+
+    &[marker-end] {
+      marker-end: url(#fp-arrow-lit);
+    }
+  }
+
+  .fp-wire-flow {
+    opacity: 1;
+    animation: fp-flow 0.8s linear infinite;
+  }
+
+  .fp-pin {
+    fill: #76b900;
+  }
+
+  .fp-wire-label {
+    fill: #e6e6e6;
+  }
+}
+
+.fp.is-focus {
+  .fp-block:not(.is-lit) {
+    opacity: 0.3;
+  }
+
+  .fp-wire:not(.is-lit) {
+    opacity: 0.2;
+  }
+}
+
+@keyframes fp-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-active {
+    animation: none;
+  }
+}
+
+/* 底部状态栏：像版图工具底部那一行 */
+.fp-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  padding: 0.45rem 0.75rem;
+  background: #0d0d0d;
+  border: 1px solid #2c2c2c;
+  border-top: 0;
+  min-height: calc(0.72rem * 1.5 * 2 + 0.9rem); /* 预留两行，悬停时文字变长也不顶动下面的内容 */
+  color: #bdbdbd;
+  font-family: $zq-mono;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.fp-die-name {
+  color: #76b900;
+  font-weight: 700;
+}
+
+/* 点模块跳到卡片后，卡片闪一下 */
+.zq-project.fp-flash {
+  animation: fp-card-flash 1.2s ease-out;
+}
+
+@keyframes fp-card-flash {
+  0%,
+  30% {
+    border-color: var(--zq-accent);
+    box-shadow: 0 0 0 3px var(--zq-accent-soft);
+  }
+}
+
+.zq-project[id] {
+  scroll-margin-top: 5rem;
+}
+
+/* 窄屏：网格变成上下排列，区域变成分隔标题，连线隐藏，改用模块里的文字 */
+@container (max-width: 639px) {
+  .fp-die {
+    padding: 22px 18px;
+  }
+
+  .fp-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fp-region {
+    margin: 0.6rem 0 0.1rem;
+    border: 0;
+    border-bottom: 1px dashed #333333;
+
+    &:first-child {
+      margin-top: 0;
+    }
+
+    span {
+      padding: 0 0 0.25rem;
+      white-space: normal;
+    }
+  }
+
+  .fp-block {
+    margin: 0.45rem 0 0;
+  }
+
+  .fp.is-wired .fp-out {
+    display: block;
+  }
+
+  .fp-wires {
+    display: none;
+  }
+}
