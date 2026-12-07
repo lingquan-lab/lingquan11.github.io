@@ -1,0 +1,50 @@
+# 实验台「循环顺序」的实测数据（_includes/loop-order-lab.html 读取）。
+# 数字从 lingquan11/cpp-matmul-performance 的原始 CSV 逐条照抄（ms_per_multiply，单位毫秒），不做任何换算；
+# 中位数与《矩阵乘法复盘（上）》表1、表2逐位一致。改动前先对照 CSV，不要估算、不要四舍五入。
+machine: Windows · Intel Core Ultra 7 255HX · Visual Studio 2026 · Release/x64
+timing: 计时只包 C 清零 + 乘法，每个配置 5 次取中位数
+post: /2026/11/22/cpp-matmul-retrospective-1/
+
+loop_order:
+  title: 循环顺序
+  day: Day 5
+  source: https://github.com/lingquan11/cpp-matmul-performance/blob/main/results/experiments/01-loop-order/data/loop-order.csv
+  sizes:
+    - n: 64
+      runs:
+        - { alg: ijk, median: "0.140724", samples: ["0.140724", "0.137505", "0.142497", "0.143076", "0.137043"] }
+        - { alg: ikj, median: "0.020545", samples: ["0.020881", "0.020239", "0.022894", "0.020545", "0.020276"] }
+    - n: 128
+      runs:
+        - { alg: ijk, median: "1.375541", samples: ["1.345808", "1.774361", "1.399900", "1.375541", "1.368052"] }
+        - { alg: ikj, median: "0.162732", samples: ["0.176589", "0.270315", "0.162732", "0.160469", "0.155615"] }
+    - n: 256
+      runs:
+        - { alg: ijk, median: "11.333944", samples: ["11.364144", "11.373856", "11.266811", "11.333944", "11.296933"] }
+        - { alg: ikj, median: "1.207955", samples: ["1.207955", "1.266663", "1.191149", "1.224921", "1.157249"] }
+blocking:
+  title: 分块
+  day: Day 7
+  source: https://github.com/lingquan11/cpp-matmul-performance/blob/main/results/experiments/02-blocking/data/blocking.csv
+  sizes:
+    - n: 64
+      runs:
+        - { alg: ikj, median: "0.021578", samples: ["0.021578", "0.020185", "0.020398", "0.022579", "0.022324"] }
+        - { alg: blocked_16, median: "0.030522", samples: ["0.030812", "0.030522", "0.029702", "0.029981", "0.031056"] }
+        - { alg: blocked_32, median: "0.024964", samples: ["0.028021", "0.025762", "0.024964", "0.023966", "0.024266"] }
+        - { alg: blocked_64, median: "0.021118", samples: ["0.021118", "0.021148", "0.020509", "0.020434", "0.022580"] }
+        - { alg: ijk, median: "0.142012", samples: ["0.142012", "0.139151", "0.143585", "0.135454", "0.143841"] }
+    - n: 128
+      runs:
+        - { alg: ikj, median: "0.150144", samples: ["0.192828", "0.173868", "0.150144", "0.148617", "0.142879"] }
+        - { alg: blocked_16, median: "0.231649", samples: ["0.253663", "0.229644", "0.235323", "0.231649", "0.227423"] }
+        - { alg: blocked_32, median: "0.194287", samples: ["0.201635", "0.194287", "0.245803", "0.190984", "0.192046"] }
+        - { alg: blocked_64, median: "0.166712", samples: ["0.165890", "0.164984", "0.172028", "0.166712", "0.170172"] }
+        - { alg: ijk, median: "1.162850", samples: ["1.248397", "1.187905", "1.162850", "1.150021", "1.161614"] }
+    - n: 256
+      runs:
+        - { alg: ikj, median: "1.154853", samples: ["1.173548", "1.160091", "1.124736", "1.126014", "1.154853"] }
+        - { alg: blocked_16, median: "1.843587", samples: ["1.792539", "1.825385", "1.960026", "1.863467", "1.843587"] }
+        - { alg: blocked_32, median: "1.573395", samples: ["1.573395", "1.582761", "1.655156", "1.563238", "1.560609"] }
+        - { alg: blocked_64, median: "1.317015", samples: ["1.296401", "1.321462", "1.304167", "1.317015", "1.319258"] }
+        - { alg: ijk, median: "10.463860", samples: ["10.437380", "11.389000", "10.455550", "10.463860", "10.475160"] }

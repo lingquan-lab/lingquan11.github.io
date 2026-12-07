@@ -724,3 +724,423 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
     }
   }
 }
+
+/* ==========================================================================
+   实验台「循环顺序」（_includes/loop-order-lab.html，脚本 assets/js/zq-loop-lab.js）
+   全部用站点的深浅色变量；直角、等宽字体，与项目页卡片同一套语言。
+   ========================================================================== */
+.zq-lab {
+  margin: 1.5rem 0 2rem;
+  padding: 1.1rem 1.1rem 1rem;
+  background: var(--card-bg);
+  border: 1px solid var(--zq-line);
+  border-top: 3px solid var(--zq-accent);
+  container-type: inline-size;
+
+  b {
+    font-weight: 700;
+  }
+}
+
+/* 分段按钮组 */
+.zq-seg {
+  display: inline-flex;
+  border: 1px solid var(--zq-line);
+
+  button {
+    padding: 0.3rem 0.8rem;
+    border: 0;
+    border-right: 1px solid var(--zq-line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-muted-color);
+    font-family: $zq-mono;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    &:hover {
+      color: var(--zq-accent-text);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--zq-accent);
+      color: #000000;
+    }
+  }
+
+  &.zq-seg-sm button {
+    padding: 0.15rem 0.55rem;
+    font-size: 0.75rem;
+  }
+}
+
+.zq-lab-btn {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--zq-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--zq-accent);
+    color: var(--zq-accent-text);
+  }
+}
+
+.zq-lab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.zq-lab-ctl {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* 代码面板 + 三个矩阵：宽时左右排，窄时上下排 */
+.zq-lab-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+@container (min-width: 640px) {
+  .zq-lab-stage {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  }
+}
+
+.zq-lab-code {
+  padding: 0.6rem 0;
+  background: var(--highlight-bg-color, var(--main-bg));
+  border: 1px solid var(--zq-line);
+  font-family: $zq-mono;
+  font-size: 0.76rem;
+  line-height: 1.75;
+  overflow-x: auto;
+
+  code {
+    padding: 0;
+    background: none;
+    color: var(--text-color);
+    font-size: inherit;
+    white-space: pre;
+  }
+}
+
+.zq-lab-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.75rem;
+  border-left: 3px solid transparent;
+
+  &.is-body.is-on {
+    background: var(--zq-accent-soft);
+    border-left-color: var(--zq-accent);
+  }
+}
+
+.zq-lab-val {
+  color: var(--zq-accent-text);
+  white-space: nowrap;
+}
+
+.zq-lab-mats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.zq-lab-mat {
+  flex: 1 1 0;
+  max-width: 7.5rem;
+}
+
+.zq-lab-mat-name {
+  margin-bottom: 0.25rem;
+  color: var(--text-muted-color);
+  font-family: $zq-mono;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.zq-lab-op {
+  color: var(--text-muted-color);
+  font-family: $zq-mono;
+  padding-top: 1rem;
+}
+
+.zq-lab-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 1px;
+  background: var(--zq-line);
+  border: 1px solid var(--zq-line);
+
+  i {
+    --h: 0;
+    --f: 0;
+    display: block;
+    aspect-ratio: 1;
+    background:
+      linear-gradient(rgb(118 185 0 / calc(var(--h) * 70%)), rgb(118 185 0 / calc(var(--h) * 70%))),
+      linear-gradient(rgb(118 185 0 / calc(var(--f) * 45%)), rgb(118 185 0 / calc(var(--f) * 45%))),
+      var(--card-bg);
+
+    &.is-cur {
+      outline: 2px solid var(--zq-accent);
+      outline-offset: -1px;
+      position: relative;
+      z-index: 1;
+    }
+
+    &.is-done {
+      box-shadow: inset 0 0 0 1px var(--zq-accent);
+    }
+  }
+}
+
+/* B 的内存条：64 格一排，每行之间留一道缝 */
+.zq-lab-mem,
+.zq-lab-trace {
+  margin-bottom: 0.9rem;
+}
+
+.zq-lab-cap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-bottom: 0.35rem;
+  color: var(--text-muted-color);
+  font-size: 0.78rem;
+
+  b {
+    color: var(--heading-color);
+    font-family: $zq-mono;
+  }
+
+  b.is-good,
+  [data-zq-contig] {
+    color: var(--zq-accent-text);
+  }
+}
+
+.zq-lab-strip {
+  display: flex;
+  height: 1.3rem;
+  border: 1px solid var(--zq-line);
+
+  i {
+    --h: 0;
+    flex: 1 1 0;
+    min-width: 0;
+    border-right: 1px solid var(--zq-line);
+    background: rgb(118 185 0 / calc(var(--h) * 70%));
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    &.is-row {
+      margin-left: 3px;
+      border-left: 1px solid var(--zq-line);
+    }
+
+    &.is-cur {
+      background: var(--zq-accent);
+    }
+  }
+}
+
+.zq-lab-trace canvas {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--zq-line);
+}
+
+.zq-lab-note {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted-color);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+/* 实测 */
+.zq-lab-measured {
+  padding-top: 1rem;
+  border-top: 1px solid var(--zq-line);
+}
+
+.zq-lab-mhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+
+  .zq-eyebrow {
+    margin: 0 0.6rem 0 0;
+  }
+}
+
+.zq-lab-meta {
+  color: var(--text-muted-color);
+  font-size: 0.75rem;
+}
+
+.zq-lab-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.zq-lab-big {
+  color: var(--zq-accent-text);
+  font-family: $zq-mono;
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+
+  &.is-neg {
+    color: var(--heading-color);
+  }
+}
+
+.zq-lab-bigcap {
+  color: var(--text-muted-color);
+  font-size: 0.82rem;
+}
+
+.zq-lab-row {
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr) 6.6rem;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+  font-family: $zq-mono;
+  font-size: 0.78rem;
+}
+
+.zq-lab-alg {
+  color: var(--text-muted-color);
+
+  .is-focus > & {
+    color: var(--zq-accent-text);
+    font-weight: 700;
+  }
+}
+
+.zq-lab-ms {
+  color: var(--text-color);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.zq-lab-track {
+  position: relative;
+  height: 1.3rem;
+  background: linear-gradient(var(--zq-line), var(--zq-line)) left center / 100% 1px no-repeat;
+}
+
+.zq-lab-barfill {
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 25%;
+  background: var(--text-muted-color);
+  opacity: 0.35;
+
+  .is-focus & {
+    background: var(--zq-accent);
+    opacity: 0.85;
+  }
+}
+
+.zq-lab-sample {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: var(--heading-color);
+  opacity: 0.8;
+}
+
+.zq-lab-racehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  margin: 1.1rem 0 0.5rem;
+  color: var(--text-muted-color);
+  font-size: 0.78rem;
+}
+
+.zq-lab-runway {
+  border: 1px solid var(--zq-line);
+  background: none;
+}
+
+.zq-lab-runner {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--text-muted-color);
+  opacity: 0.4;
+
+  .is-focus & {
+    background: var(--zq-accent);
+    opacity: 0.85;
+  }
+}
+
+.zq-lab-finish {
+  color: var(--zq-accent-text);
+
+  .is-won > & {
+    font-weight: 700;
+  }
+}
+
+.zq-lab-src {
+  margin: 0.8rem 0 0;
+  color: var(--text-muted-color);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 575.98px) {
+  .zq-lab {
+    padding: 0.9rem 0.75rem 0.8rem;
+  }
+
+  .zq-lab-row {
+    grid-template-columns: 4.6rem minmax(0, 1fr) 5.6rem;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+  }
+}
