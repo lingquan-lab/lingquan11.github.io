@@ -10,19 +10,36 @@
   title: C++矩阵乘法性能分析与优化
   status: 进行中
   status_kind: active
-  meta: 2026年10月起 · 计划12月10日前收尾
+  meta: 2026年10月起 · SIMD已完成，余下v1.0总结收尾
   stack: [C++]
   metric: { value: "8.45×", label: 只换循环顺序，128 阶加速 }
   bullets:
     - 只换循环顺序：128阶快 **8.45倍**，256阶快 **9.38倍**，各尺寸跑5次、全部通过
     - 分块实验75条全过；分块64在分块组最快，但128和256阶仍慢于ikj，负结果照实记
-    - 已完成 Day 1–8：正确性验证、计时口径、循环顺序、分块、编译选项对照；下一步 SIMD
+    - 已完成 Day 1–8：正确性验证、计时口径、循环顺序、分块、编译选项对照
+    - SIMD已完成（2026-12-09合并）：手写AVX2比/O2版快 **1.20×（n=512）、1.18×（1024）、1.12×（2048）**，远低于预期的8倍，且三档均慢于编译器自动向量化的ikj（/O2 /arch:AVX2），负结果照实记
+    - 未做：v1.0总结与Release（仓库第6章，未开始）
   links:
     - { text: "GitHub：cpp-matmul-performance", url: "https://github.com/lingquan11/cpp-matmul-performance" }
     - { text: 实验台：循环顺序, url: /lab/loop-order/ }
     - { text: 项目起点, url: /2026/10/22/cpp-matmul-start/ }
     - { text: 复盘（上）, url: /2026/11/22/cpp-matmul-retrospective-1/ }
     - { text: 复盘（中）, url: /2026/11/24/cpp-matmul-retrospective-2/ }
+
+- id: cuda-sgemm  # 卡片锚点 #p-cuda-sgemm，版图总览（_data/floorplan.yml）按它引用
+  title: CUDA SGEMM阶梯优化
+  status: 进行中
+  status_kind: active
+  meta: 2026年12月起 · RTX 5060 Laptop GPU（8GB）
+  stack: [CUDA]
+  metric: { value: "384 GB/s", label: 实测参数手算显存带宽，与官方标称一致 }
+  bullets:
+    - 第一个CUDA程序已完成：device-info读出 **26个SM、L2 32MB**；vector-add在n=16777216与n=1000003两规模均 **PASS**（与CPU结果逐元素比较）
+    - 理论峰值手算：FP32峰值口径 **9.68 TFLOPS**（1455MHz、本机50W功耗墙；官方Boost区间对应9.68–16.62 TFLOPS）；显存带宽 **384.03 GB/s**，与官方384 GB/s吻合
+    - SGEMM工程骨架已建（2026-12-09）：CMake（arch 120、Release、链接cuBLAS）、内核注册表、run.sh，一版内核只加一个文件一行注册
+    - 未做：SGEMM各版本内核与校验计时框架（校验随下一任务补上，骨架本身不含）
+  links:
+    - { text: "GitHub：AI-Infra-Learning（C1分支）", url: "https://github.com/lingquan11/AI-Infra-Learning/tree/c1/first-matmul" }
 
 - id: asic-2x2  # 卡片锚点 #p-asic-2x2，版图总览（_data/floorplan.yml）按它引用
   title: 2×2脉动阵列ASIC后端全流程

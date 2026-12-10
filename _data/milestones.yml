@@ -22,6 +22,7 @@
 - date: 2026-11-24
   text: 矩阵乘法复盘（中）：从计时到诊断
   url: /2026/11/24/cpp-matmul-retrospective-2/
-- date: 2026-12
-  text: 计划：矩阵乘法 SIMD 内核，项目收尾
-  planned: true
+- date: 2026-12-09
+  text: 矩阵乘法 SIMD 收尾：手写 AVX2 实测 1.12–1.20 倍，慢于编译器自动向量化（PR #45 已合并）
+- date: 2026-12-09
+  text: CUDA SGEMM 起步：第一个 CUDA 程序两规模通过，SGEMM 工程骨架建成

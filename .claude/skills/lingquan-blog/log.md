@@ -18,6 +18,13 @@
 
 ## 日志
 
+### 2026-12-10 · Muse · 每周维护：项目页同步 SIMD 收尾与 CUDA 起步（分支 content/weekly-maintenance-2026-12-10）
+- cpp-matmul 卡片：原「计划12月10日前收尾 / 下一步 SIMD」已过时，按公开仓库实际改口径——SIMD 已完成（cpp-matmul-performance PR #45，2026-12-09 合并），手写 AVX2 相对 /O2 为 1.20×/1.18×/1.12×（n=512/1024/2048），三档均慢于编译器自动向量化的 ikj，数字出自该仓 `results/experiments/05-simd/README.md` 与 README 成果表；状态仍为进行中，未做项写明 v1.0 总结与 Release（该仓 README 第 6 章）。
+- 新增 cuda-sgemm 卡片：AI-Infra-Learning 公开分支 `c1/first-matmul`（2026-12-09）——第一个 CUDA 程序（26 个 SM、L2 32MB；vector-add 两规模 PASS）、理论峰值手算（FP32 口径 9.68 TFLOPS、显存带宽 384.03 GB/s）、SGEMM 工程骨架，数字出自该分支 `results/hw/rtx5060-laptop.md`、`results/env-check/README.md`、`results/sgemm/README.md`；该分支尚未合入该仓 main，PR 描述里已注明，请仓主审阅时一并确认。
+- 时间线：2026-12 计划节点已按实际替换为 2026-12-09 两个已完成节点（SIMD 收尾、CUDA 起步）。版图总览：u_simd 改「已完成」、u_cuda 由「预留」改「进行中」并指向新卡片锚点。
+- 评论动态：原仓 Discussions 列表为空（公开 API 核对），自上次维护以来无 giscus 新评论。
+- 自查：本环境无 Ruby/bundler，verify.sh 的生产构建与 htmlproofer 未能执行；已单独运行 check_content.py（正文守卫与标签检查）与 lint_markdown.py 并核对 YAML 可解析，结果见 PR 描述。本环境也没有 lingquan-lab 的推送凭据，分支只在本地备好，PR 待凭据恢复后由维护者补提（绝不改用 lingquan11 直推）。
+
 ### 2026-12-10 · Muse · 新文章：《矩阵乘法复盘（下）：从测量口径到AVX2汇编分析》
 - 仓主交稿上站（方式B）；本轮经仓主当面指示以lingquan11真账号直推main（提交4b8b4ff起），属个案指示，不改变fork PR默认路线。
 - 标题原为仓主稿件自拟，上站后仓主指出前缀须与复盘（上）（中）一致，已改为现题（仅改front matter的title字段，提交b6c015b），正文未动。
