@@ -9,6 +9,7 @@
 (function () {
   'use strict';
 
+  var EN = (document.documentElement.lang || '').indexOf('en') === 0; // 英文页（lang=en）时用英文文案
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var GREEN = '118,185,0';
 
@@ -212,7 +213,7 @@
     function setPlaying(v) {
       playing = v;
       stepTo = null;
-      toggleBtn.textContent = v ? '暂停' : '播放';
+      toggleBtn.textContent = v ? (EN ? 'Pause' : '暂停') : (EN ? 'Play' : '播放');
       toggleBtn.setAttribute('aria-pressed', v ? 'false' : 'true');
       stepBtn.hidden = v;
       kick();
@@ -324,7 +325,7 @@
     var lanes = (data.lanes || []).map(function (l) {
       return { label: l.label, tags: l.tags || [], posts: [] };
     });
-    var other = { label: '其他', tags: [], posts: [] };
+    var other = { label: EN ? 'Other' : '其他', tags: [], posts: [] };
     data.posts.forEach(function (post) {
       var tags = post.tags || [];
       var lane = null;
@@ -357,7 +358,7 @@
       var height = top + clkH + lanes.length * laneH + axisH;
 
       plot.textContent = '';
-      var svg = el('svg', { width: width, height: height, viewBox: '0 0 ' + width + ' ' + height, role: 'img', 'aria-label': '文章发布时间波形图' }, plot);
+      var svg = el('svg', { width: width, height: height, viewBox: '0 0 ' + width + ' ' + height, role: 'img', 'aria-label': EN ? 'Waveform of post publication dates' : '文章发布时间波形图' }, plot);
 
       // 左侧标签栏按最长的信号名留宽，字体加载前后都不会压到波形
       var probe = el('text', { class: 'zq-tr-label', x: 0, y: 0 }, svg);
@@ -395,12 +396,12 @@
         var xm = X(tm);
         if (firstX === null) firstX = xm;
         el('line', { class: 'zq-tr-grid', x1: xm, y1: top, x2: xm, y2: height - axisH + 4 }, svg);
-        if (!hitsNow(xm + 4, xm + 34)) el('text', { class: 'zq-tr-axis', x: xm + 4, y: height - 6 }, svg).textContent = mo + 1 + '月';
+        if (!hitsNow(xm + 4, xm + 34)) el('text', { class: 'zq-tr-axis', x: xm + 4, y: height - 6 }, svg).textContent = EN ? (mo + 1) + '' : (mo + 1) + '月';
         mo++;
       }
       // 起点所在的月份也标出来（离第一条分界线太近就不标，免得字叠在一起）
       if ((firstX === null || firstX - x0 > 44) && !hitsNow(x0, x0 + 30)) {
-        el('text', { class: 'zq-tr-axis', x: x0, y: height - 6 }, svg).textContent = d.getUTCMonth() + 1 + '月';
+        el('text', { class: 'zq-tr-axis', x: x0, y: height - 6 }, svg).textContent = EN ? (d.getUTCMonth() + 1) + '' : (d.getUTCMonth() + 1) + '月';
       }
 
       // 时钟线：半周期取整数天，保证每段至少约 5px
@@ -458,7 +459,7 @@
       if (xNow !== null) {
         var xn = xNow;
         el('line', { class: 'zq-tr-now', x1: xn, y1: top, x2: xn, y2: height - axisH + 4 }, svg);
-        el('text', { class: 'zq-tr-axis zq-tr-now-label', x: xn - 4, y: height - 6, 'text-anchor': 'end' }, svg).textContent = '今天';
+        el('text', { class: 'zq-tr-axis zq-tr-now-label', x: xn - 4, y: height - 6, 'text-anchor': 'end' }, svg).textContent = EN ? 'Today' : '今天';
       }
     }
 

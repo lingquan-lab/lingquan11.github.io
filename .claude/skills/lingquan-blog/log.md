@@ -18,6 +18,17 @@
 
 ## 日志
 
+### 2026-12-11 · Muse · 双语改造已提 PR（PR #17）
+- 上条分支 feat/bilingual-site 已在宿主机以 lingquan-lab 身份落位并推送，PR #17 已提交（base=main，28 文件 +1510/-11，commit 611658c），待仓主合并。
+
+### 2026-12-11 · Muse · 中英双语改造（分支 feat/bilingual-site）
+- 仓主定版：博客改中英双语站，默认英文、可一键切中文；仓主以后只交中文稿，英文版由维护者自动生成维护。约定正本新增 `references/bilingual.md`，`publish-post.md` 的配套更新与 SKILL.md 任务分流已挂上指针。
+- 文章：现有 8 篇全部补英文版，独立文件 `_posts/<原名>-en.md`，中文原文一字未动（正文守卫通过）；英文版 `permalink` 为中文 URL 前加 `/en`，分类用英文名 Project Records，标签与中文版完全相同（守标签词表），置顶只留中文版。
+- 框架：新增英文首页 `/en/`、项目页 `/en/projects/`、关于页 `/en/about/`（数据文件 `home_en.yml`/`projects_en.yml`/`milestones_en.yml` 与 `*-en` 模板一一对应中文版）；`assets/js/lang-switch.js` 做切换入口与默认英文跳转（首次访问根路径跳 `/en/`，点过切换按选择记住），经 `metadata-hook.html` 全站引入；中文首页列表与写作波形已排除英文文章，`zq-home.js` 的按钮/轴标签文案按页面语言切换。
+- 没做的：标签、分类、归档、实验台暂无英文版（切换时跳对方语言首页）；项目页的版图总览暂只有中文；文章页的上一篇/下一篇仍会串到另一语言版本（主题模板行为，未覆盖 post 布局）。
+- 自查：本环境无 Ruby/bundler，verify.sh 的生产构建与 htmlproofer 未能执行，也未做浏览器检查；已跑 check_content.py（正文守卫＋标签，全过）与 lint_markdown.py（8 篇英文版全过，表格数与中文版一致：3/4/3/4），并逐篇核对中英两版代码块逐字一致、图片引用一致、全部 YAML 可解析、两个 JS 文件语法通过。构建与 375px 浏览器检查待有 Ruby/浏览器环境时补，或等合并后按线上 HTML 核对渲染。
+- 交付状态：本环境仍无 lingquan-lab 推送凭据（同 2026-12-10 条），分支只在本地备好，PR 待凭据恢复后补提；绝不改用 lingquan11 直推。
+
 ### 2026-12-10 · Muse · 每周维护：项目页同步 SIMD 收尾与 CUDA 起步（分支 content/weekly-maintenance-2026-12-10）
 - cpp-matmul 卡片：原「计划12月10日前收尾 / 下一步 SIMD」已过时，按公开仓库实际改口径——SIMD 已完成（cpp-matmul-performance PR #45，2026-12-09 合并），手写 AVX2 相对 /O2 为 1.20×/1.18×/1.12×（n=512/1024/2048），三档均慢于编译器自动向量化的 ikj，数字出自该仓 `results/experiments/05-simd/README.md` 与 README 成果表；状态仍为进行中，未做项写明 v1.0 总结与 Release（该仓 README 第 6 章）。
 - 新增 cuda-sgemm 卡片：AI-Infra-Learning 公开分支 `c1/first-matmul`（2026-12-09）——第一个 CUDA 程序（26 个 SM、L2 32MB；vector-add 两规模 PASS）、理论峰值手算（FP32 口径 9.68 TFLOPS、显存带宽 384.03 GB/s）、SGEMM 工程骨架，数字出自该分支 `results/hw/rtx5060-laptop.md`、`results/env-check/README.md`、`results/sgemm/README.md`；该分支尚未合入该仓 main，PR 描述里已注明，请仓主审阅时一并确认。

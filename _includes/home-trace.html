@@ -3,7 +3,7 @@
   这里只输出数据，图由 assets/js/zq-home.js 按容器宽度画成 SVG；脚本跑起来之前整块隐藏。
 {%- endcomment -%}
 {%- assign t = site.data.home.trace -%}
-{%- assign trace_posts = site.posts | where_exp: 'p', 'p.hidden != true' -%}
+{%- assign trace_posts = site.posts | where_exp: 'p', 'p.hidden != true and p.lang != "en"' -%}
 <section class="zq-trace" data-zq-trace hidden aria-label="{{ t.heading }}">
 <div class="zq-trace-head"><span class="zq-eyebrow">{{ t.heading }}</span><span class="zq-trace-hint">{{ t.hint }}</span></div>
 <div class="zq-trace-plot"></div>
