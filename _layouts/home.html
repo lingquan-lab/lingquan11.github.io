@@ -2,13 +2,13 @@
 layout: default
 ---
 {% comment %}
-  覆盖 Chirpy 7.6.0 的 _layouts/home.html，只有两处改动（搜索「本站改动」）。
+  覆盖 Chirpy 7.6.0 的 _layouts/home.html，本站改动见正文标注（搜索「本站改动」）；双语改造后另加一处：中文首页列表排除英文版文章（lang=en）。
   主题升级时对照新版原文件，把这两处重新合进去。
 {% endcomment %}
 {% include lang.html %}
 
-{% assign all_pinned = site.posts | where: 'pin', 'true' %}
-{% assign all_normal = site.posts | where_exp: 'item', 'item.pin != true and item.hidden != true' %}
+{% assign all_pinned = site.posts | where: 'pin', 'true' | where_exp: 'item', 'item.lang != "en"' %}
+{% assign all_normal = site.posts | where_exp: 'item', 'item.pin != true and item.hidden != true and item.lang != "en"' %}
 
 {% assign posts = '' | split: '' %}
 

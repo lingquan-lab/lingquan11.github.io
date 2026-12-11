@@ -52,7 +52,8 @@ muse 知道仓主最近在忙什么、学了什么、什么时候考试、哪个
 
 | 情况 | 读哪个文件 |
 |---|---|
-| 仓主写完一篇长文，要上站（或交来草稿让你放上去） | `references/publish-post.md` |
+| 仓主写完一篇长文，要上站（或交来草稿让你放上去） | `references/publish-post.md`（英文版生成见 `references/bilingual.md`，是发文流程的一部分） |
+| 英文版、语言切换、默认语言、双语数据文件 | `references/bilingual.md` |
 | 仓主开了新的项目仓库，或者某个项目有了新进展 | `references/add-project.md` |
 | "网站缺什么""我该做什么"、每周体检、定时提醒 | `references/audit-and-reminders.md`，并运行 `scripts/audit.py` |
 | 主题升级、构建报错、依赖更新、链接失效、长期维护任务 | `references/maintenance.md` |
@@ -99,6 +100,7 @@ muse 知道仓主最近在忙什么、学了什么、什么时候考试、哪个
 ## 文件索引
 
 - `references/publish-post.md`：长文上站全流程
+- `references/bilingual.md`：英文版生成与维护约定（文件命名、front matter、标签口径、切换映射）
 - `references/add-project.md`：新项目仓库上站、项目进展同步
 - `references/audit-and-reminders.md`：体检项目、提醒阈值、报告模板、定时运行
 - `references/maintenance.md`：muse 的长期任务清单、主题升级流程、排障

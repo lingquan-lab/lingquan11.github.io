@@ -1,0 +1,28 @@
+# English milestone timeline for /en/projects/ (read by _includes/project-timeline-en.html). Mirror of _data/milestones.yml.
+# Only published facts; planned: true marks a planned node (dashed style).
+
+- date: 2026-10-22
+  text: Matrix multiplication performance project kicked off
+  url: /en/2026/10/22/cpp-matmul-start/
+- date: 2026-10-29
+  text: ai-chip-explorer v1 open-sourced
+  url: /en/2026/10/29/ai-chip-explorer/
+- date: 2026-11-08
+  text: 1×4 systolic array MAC unit synthesized
+  url: /en/2026/11/08/systolic-mac-1x4/
+- date: 2026-11-14
+  text: FPGA on-board verification done, 4/4 cases passed
+  url: /en/2026/11/23/1x4-systolic-mac-fpga/
+- date: 2026-11-22
+  text: Full ASIC backend flow for the 2×2 systolic array (GDS, DRC/LVS passed)
+  url: /en/2026/11/22/systolic2x2-asic-backend/
+- date: 2026-11-22
+  text: "Retrospective (1): loop order alone, 9.38× faster"
+  url: /en/2026/11/22/cpp-matmul-retrospective-1/
+- date: 2026-11-24
+  text: "Retrospective (2): from timing to diagnosis"
+  url: /en/2026/11/24/cpp-matmul-retrospective-2/
+- date: 2026-12-09
+  text: "Matrix multiplication SIMD wrap-up: hand-written AVX2 measured 1.12–1.20×, slower than compiler auto-vectorization (PR #45 merged)"
+- date: 2026-12-09
+  text: "CUDA SGEMM kickoff: first CUDA program passed at two sizes, SGEMM project skeleton built"

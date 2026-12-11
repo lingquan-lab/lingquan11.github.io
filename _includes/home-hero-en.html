@@ -1,0 +1,61 @@
+{%- comment -%}
+  首页开场区：数据来自 _data/home.yml，只在第一页显示（由 _layouts/home.html 引入）。
+  始终是黑色色带（深浅两种模式都一样），这是参考英伟达官网的做法。
+  右侧画布是脉动阵列示意动画，下方「写作波形」把文章画成信号线上的脉冲，脚本在 assets/js/zq-home.js。
+  没有脚本时：画布留空框，波形区保持隐藏，其余内容照常显示。
+{%- endcomment -%}
+{%- assign h = site.data.home_en -%}
+<section class="zq-hero" aria-label="Introduction">
+<div class="zq-hero-main">
+<div class="zq-hero-text">
+<p class="zq-eyebrow">{{ h.eyebrow }}</p>
+<h1 class="zq-hero-title">{{ h.title }}</h1>
+<p class="zq-hero-sub">{{ h.subtitle }}</p>
+<div class="zq-actions">
+{%- for a in h.actions -%}
+<a class="zq-btn{% if a.style == 'outline' %} zq-btn-outline{% endif %}" href="{{ a.url | relative_url }}">{{ a.text }}</a>
+{%- endfor -%}
+</div>
+</div>
+{%- if h.array -%}
+<figure class="zq-array" data-zq-array>
+<canvas role="img" aria-label="{{ h.array.caption }}: activations stream in from the left staggered by cycle, partial sums accumulate downward row by row, results flow out at the bottom"></canvas>
+<figcaption><span class="zq-array-status" data-zq-status>{{ h.array.caption }}</span><span class="zq-array-ctl"><span class="zq-array-clk">cycle <b data-zq-cycle>00</b></span><button type="button" data-zq-step hidden>Step</button><button type="button" data-zq-toggle aria-pressed="false">Pause</button></span></figcaption>
+</figure>
+{%- endif -%}
+</div>
+<div class="zq-stats">
+{%- comment -%}
+  数字卡片默认链到出处文章；有 spec 的卡片由脚本升级成「点开看Method & sources」的开关，面板就是下面的 .zq-spec。
+  面板也是网格里的一格（占满一行）：宽屏排在三个数字下面，窄屏由脚本把它排到被点的那张卡片后面。
+{%- endcomment -%}
+{%- for s in h.stats -%}
+<a class="zq-stat" href="{{ s.url | relative_url }}" style="--i: {{ forloop.index0 }}"{% if s.spec %} data-zq-spec="zq-spec-{{ forloop.index0 }}"{% endif %}><span class="zq-stat-value">{{ s.value }}</span><span class="zq-stat-label">{{ s.label }}</span>{% if s.spec %}<span class="zq-stat-more" aria-hidden="true">Method & sources</span>{% endif %}</a>
+{%- endfor -%}
+{%- for s in h.stats -%}
+{%- if s.spec -%}
+<div class="zq-spec" id="zq-spec-{{ forloop.index0 }}" role="region" aria-label="{{ s.value }} 的Method & sources" hidden>
+<div class="zq-spec-head"><span class="zq-eyebrow">Method & sources · {{ s.value }}</span><button type="button" class="zq-spec-close" aria-label="Close">×</button></div>
+<dl>
+{%- for r in s.spec -%}
+<dt>{{ r.k }}</dt><dd>{{ r.v }}</dd>
+{%- endfor -%}
+</dl>
+{%- if s.refs.size > 0 -%}
+<div class="zq-spec-refs">
+{%- for l in s.refs -%}
+{%- assign first = l.url | slice: 0 -%}
+<a href="{% if first == '/' %}{{ l.url | relative_url }}{% else %}{{ l.url }}{% endif %}">{{ l.text }} <span aria-hidden="true">›</span></a>
+{%- endfor -%}
+</div>
+{%- endif -%}
+</div>
+{%- endif -%}
+{%- endfor -%}
+</div>
+</section>
+{%- if h.trace -%}{% include home-trace-en.html %}{%- endif -%}
+{%- if h.latest_heading -%}
+<h2 class="zq-section-title"><span class="zq-eyebrow">{{ h.latest_heading }}</span></h2>
+{%- endif -%}
+<script defer src="{{ '/assets/js/zq-home.js' | relative_url }}"></script>

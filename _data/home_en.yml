@@ -1,0 +1,76 @@
+# English home hero (read by _includes/home-hero-en.html). Mirror of _data/home.yml:
+# every number must be traceable to a published post, the About page, or a repository; spec lines follow the refs.
+# Internal links point at the English versions under /en/ where they exist.
+
+eyebrow: AI Infra · CUDA · Operator Optimization
+title: Record what I learn, show what I build
+subtitle: "On the software side, C++ performance engineering; on the hardware side, the full digital IC front end and FPGA bring-up. I only write about what I have actually done, and every number states its machine, size, and method."
+
+stats:
+  - value: "8.45×"
+    label: Loop order alone, 128×128 matrix multiplication speedup (5 runs per size)
+    url: /en/2026/11/22/cpp-matmul-retrospective-1/
+    source: "Retrospective (1), About page"
+    spec:
+      - { k: Comparison, v: "ijk vs ikj in the same program and the same run set, n = 128" }
+      - { k: Machine, v: "Windows · Intel Core Ultra 7 255HX · Visual Studio 2026 18.11.1 (IDE) · Release/x64; the MSVC toolset version was not recorded at the time" }
+      - { k: Timing, v: "C zeroing + multiplication only; matrix initialization and result checking are outside the timed region" }
+      - { k: Runs, v: "5 runs per variant, median taken; samples interleaved odd/even to guard against run-order bias" }
+      - { k: Result, v: "ijk 1.375541 ms ÷ ikj 0.162732 ms = 8.45×; in the same set, 6.85× at n = 64 and 9.38× at n = 256" }
+      - { k: Correctness, v: "Every record passed three checks — C[0][0], checksum, and element-wise comparison; 30/30 PASS" }
+      - { k: Scope, v: "Holds only for this implementation, this machine, and n = 64–256; total time alone does not prove how cache hits changed" }
+    refs:
+      - { text: "Retrospective (1), Table 1", url: /en/2026/11/22/cpp-matmul-retrospective-1/ }
+      - { text: Raw CSV, url: "https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/results/experiments/01-loop-order/data/loop-order.csv" }
+  - value: "1859"
+    label: Cells synthesized for the 1×4 systolic array — no latches, no combinational loops, no warnings
+    url: /en/2026/11/08/systolic-mac-1x4/
+    source: "Two Months into the Semester, About page"
+    spec:
+      - { k: Design, v: "The 1×4 systolic array core (systolic_row + mac_pe): weight-stationary, unsigned 8-bit inputs, 24-bit accumulation, two register stages aligning the partial sums" }
+      - { k: Tool, v: "Yosys generic synthesis" }
+      - { k: Result, v: "1859 cells, 227 flip-flops; no latches, no combinational loops, no warnings; the flip-flop count matches the RTL register bit widths bit for bit" }
+      - { k: Verification, v: "An independent Python golden model plus a self-checking testbench; 4 directed cases (including full scale) all passed functional simulation" }
+      - { k: Scope, v: "Generic synthesis only — no technology mapping, timing analysis, or place-and-route; not the resource usage after FPGA implementation" }
+    refs:
+      - { text: "Two Months into the Semester", url: /en/2026/11/08/systolic-mac-1x4/ }
+      - { text: About page, url: /en/about/ }
+  - value: "+0.049ns"
+    label: FPGA bring-up Setup WNS — timing closed, 4/4 on-board cases passed
+    url: /en/projects/
+    source: About page, Projects page
+    spec:
+      - { k: Device, v: "ALIENTEK Da Vinci Pro, XC7A100T-FGG484-2" }
+      - { k: Tool, v: "Vivado 2020.2, impl_1, final Route Design report" }
+      - { k: Constraint, v: "System clock 50 MHz (create_clock 20 ns)" }
+      - { k: Result, v: "Setup WNS +0.049 ns, TNS 0.000 ns, 0/764 violating endpoints; Hold WHS +0.149 ns" }
+      - { k: Closure, v: "The first implementation had WNS −0.158 ns (5 violations); closed without RTL changes by switching the implementation strategy to Performance_ExplorePostRoutePhysOpt" }
+      - { k: On board, v: "The UART messages of the 4 preset cases matched the expected values verbatim, 4/4 passed" }
+    refs:
+      - { text: "From RTL to On-Board Verification, Table 4", url: /en/2026/11/23/1x4-systolic-mac-fpga/ }
+      - { text: Projects page, url: /en/projects/ }
+
+actions:
+  - text: View projects
+    url: /en/projects/
+    style: primary
+  - text: Read the featured post
+    url: /en/2026/11/23/1x4-systolic-mac-fpga/
+    style: outline
+
+latest_heading: Latest posts
+
+# ---- Right side of the hero: systolic array illustration (drawn by assets/js/zq-home.js) ----
+# An illustration of how a generic weight-stationary systolic array moves data, not any measured scale.
+array:
+  caption: "Illustration: a 4×4 weight-stationary systolic array"
+
+# ---- "Writing waveform": below the hero, one pulse per post on a signal lane ----
+# Data comes entirely from the English _posts; lanes match on tags (tags are shared with the Chinese posts).
+trace:
+  heading: Writing waveform
+  hint: Each pulse is a post
+  lanes:
+    - { label: Software performance, tags: [C++, 矩阵乘法, 性能优化] }
+    - { label: Digital IC, tags: [数字IC, 脉动阵列] }
+    - { label: Agents & tools, tags: [Agent, 开源, Git, Docker] }
