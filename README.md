@@ -1,3 +1,71 @@
+[English](#english) | [中文](#中文)
+
+---
+
+## English
+
+# Lingquan · Tech Records (Blog Source Code)
+
+This site is built with Jekyll (a static site generator) and hosted on GitHub Pages. Pushing to the `main` branch deploys it automatically. Address: https://lingquan11.github.io
+
+## Content Structure (Final)
+
+- A purely technical blog with only two columns: **Project Records** and **In-Depth Research Notes**
+- Content red line: every post must contain at least two of code, formulas, data, and principle breakdowns; non-technical content does not go on the site
+- Six-part template for each post: problem and background, core principles, implementation or derivation, data and validation, pitfalls and boundaries, references
+
+## How to Publish a New Post
+
+1. Create a new file in the `_posts/` directory, named in the format `YYYY-MM-DD-english-short-title.md`
+2. The front matter is fixed as:
+
+```yaml
+---
+layout: post
+title: "文章标题"
+date: YYYY-MM-DD HH:MM:SS +0800
+categories: 项目实录
+---
+```
+
+For categories, use only 「项目实录」 (Project Records) or 「深研自述」 (In-Depth Research Notes).
+
+3. Write the body in Markdown; use `$$...$$` for display formulas and `$...$` for inline ones, and label code blocks with the language name
+4. Commit and push; the post goes live in about 1 minute
+
+## Writing Rules (Set by Me)
+
+- Only write about things I have actually done; for anything I have not figured out, write the sticking point down as it is
+- Performance numbers must state the machine, the size, and the measurement method; it only counts if it is reproducible
+- About one post a week; not going silent takes priority over writing long
+- New posts follow the six-part template, split with `##` headings (one per part, `###` for subdivisions within a part); the post page auto-generates a table of contents from them; existing posts are not retrofitted
+
+## Tag Vocabulary
+
+Approved tags:
+
+- C++
+- 矩阵乘法
+- 性能优化
+- Agent
+- 开源
+- 数字IC
+- 脉动阵列
+- Git
+- Docker
+
+How to write them: add a line right below `categories` in the front matter, e.g. `tags: [C++, 矩阵乘法, 性能优化]`.
+
+Rules:
+
+- Prefer tags from this vocabulary for new posts
+- If a new tag is truly needed, get the repo owner's approval first, add it to this vocabulary, and only then use it
+- Do not coin near-synonym tags (e.g. since 「性能优化」 already exists, do not use 「性能调优」 or 「优化」)
+
+---
+
+## 中文
+
 # 零醛 · 技术实录（博客源码）
 
 本站用Jekyll（静态站点生成器）构建，托管在GitHub Pages，推送到main分支即自动上线，地址：https://lingquan11.github.io
