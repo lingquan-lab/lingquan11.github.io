@@ -18,6 +18,9 @@
 
 ## 日志
 
+### 2026-12-11 · Muse · 双语改造已提 PR（PR #17）
+- 上条分支 feat/bilingual-site 已在宿主机以 lingquan-lab 身份落位并推送，PR #17 已提交（base=main，28 文件 +1510/-11，commit 611658c），待仓主合并。
+
 ### 2026-12-11 · Muse · 中英双语改造（分支 feat/bilingual-site）
 - 仓主定版：博客改中英双语站，默认英文、可一键切中文；仓主以后只交中文稿，英文版由维护者自动生成维护。约定正本新增 `references/bilingual.md`，`publish-post.md` 的配套更新与 SKILL.md 任务分流已挂上指针。
 - 文章：现有 8 篇全部补英文版，独立文件 `_posts/<原名>-en.md`，中文原文一字未动（正文守卫通过）；英文版 `permalink` 为中文 URL 前加 `/en`，分类用英文名 Project Records，标签与中文版完全相同（守标签词表），置顶只留中文版。
