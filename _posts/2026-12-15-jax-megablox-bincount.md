@@ -39,9 +39,9 @@ tile_visits = (
 
 `partial_tile_ids`全是精确离散整数，问题出在最后一步用float32的`jnp.histogram`统计。参数`bins=tiles_m`、`range=(0, tiles_m - 1)`意味着长度`tiles_m - 1`的区间被均分成`tiles_m`个bin，每箱理论宽度不是1，而是：
 
-$$\Delta = \frac{\text{tiles\_m} - 1}{\text{tiles\_m}} = 1 - \frac{1}{\text{tiles\_m}}$$
+$$\Delta = \frac{\mathrm{tiles}_m - 1}{\mathrm{tiles}_m} = 1 - \frac{1}{\mathrm{tiles}_m}$$
 
-第$k$箱左边界$e_k = k - k/\text{tiles\_m}$，右边界$e_{k+1} = k + 1 - (k+1)/\text{tiles\_m}$。取复现用例的$k = \text{tiles\_m} - 2$，右边界理论值为$(\text{tiles\_m} - 2) + 1/\text{tiles\_m}$，与整数$k$只差$1/\text{tiles\_m}$。
+第$k$箱左边界$e_k = k - k/\mathrm{tiles}_m$，右边界$e_{k+1} = k + 1 - (k+1)/\mathrm{tiles}_m$。取复现用例的$k = \mathrm{tiles}_m - 2$，右边界理论值为$(\mathrm{tiles}_m - 2) + 1/\mathrm{tiles}_m$，与整数$k$只差$1/\mathrm{tiles}_m$。
 
 | tiles_m | k | 所在区间 | float32的1 ULP | 0.5 ULP | 1/tiles_m | 舍入后右边界 |
 |---|---|---|---|---|---|---|

@@ -22,7 +22,7 @@ Megablox grouped matmul (`jax/experimental/pallas/ops/tpu/megablox/gmm.py`) plan
 
 ## 2. Core Principle
 
-The old code counted integer IDs with `jnp.histogram(partial_tile_ids, bins=tiles_m, range=(0, tiles_m - 1))`. An interval of length `tiles_m - 1` split into `tiles_m` bins gives bin width $1 - 1/\text{tiles\_m}$; the right edge of bin `tiles_m - 2` sits only `1/tiles_m` above the integer, below half a float32 ULP at all three reproduced sizes, so it rounds onto the integer itself. The ID then falls into the next bin: the shared tile loses a visit, the last tile gains one.
+The old code counted integer IDs with `jnp.histogram(partial_tile_ids, bins=tiles_m, range=(0, tiles_m - 1))`. An interval of length `tiles_m - 1` split into `tiles_m` bins gives bin width $1 - 1/\mathrm{tiles}_m$; the right edge of bin `tiles_m - 2` sits only `1/tiles_m` above the integer, below half a float32 ULP at all three reproduced sizes, so it rounds onto the integer itself. The ID then falls into the next bin: the shared tile loses a visit, the last tile gains one.
 
 | tiles_m | k | range | 1 ULP | 0.5 ULP | 1/tiles_m | rounded right edge |
 |---|---|---|---|---|---|---|

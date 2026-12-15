@@ -18,6 +18,11 @@
 
 ## 日志
 
+### 2026-12-15 · Muse · 修复 JAX 文章行内公式下划线报错（分支 fix/jax-formula-underscore）
+- 仓主 2026-12-15 报告 JAX 篇（PR #19 合并上线）行内公式报错 `_` allowed only in math mode，并授权修复。根因：公式中 `\text{tiles\_m}` 的 `\_` 转义不被渲染器接受。
+- 改动：中文版 `_posts/2026-12-15-jax-megablox-bincount.md` 9 处、英文版 `_posts/2026-12-15-jax-megablox-bincount-en.md` 1 处，`\text{tiles\_m}` 全部改为 `\mathrm{tiles}_m`；除此之外正文一字未动。正文守卫会因此两篇失败，属仓主授权的正文改动，逐处清单见 PR 描述。
+- 自查结果见 PR 描述（构建、htmlproofer、lint、标签）。
+
 ### 2026-12-15 · Muse · 新文章三篇：cccl、SGLang、JAX上游PR工程复盘（中英各一版）
 - 仓主批准三篇都发：JAX #43471、SGLang #57264、NVIDIA/cccl #13180工程复盘，中文稿经仓主确认，英文版按`references/bilingual.md`同PR补齐（标签与中文版相同，`lang: en`，permalink加`/en`）。
 - 三篇date为2026-12-15 10:30/10:40/10:50 +0800。自查结果见PR描述（构建、htmlproofer、lint、正文守卫）。
