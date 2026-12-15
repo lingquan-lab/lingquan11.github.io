@@ -18,6 +18,10 @@
 
 ## 日志
 
+### 2026-12-15 · Muse · 新文章三篇：cccl、SGLang、JAX上游PR工程复盘（中英各一版）
+- 仓主批准三篇都发：JAX #43471、SGLang #57264、NVIDIA/cccl #13180工程复盘，中文稿经仓主确认，英文版按`references/bilingual.md`同PR补齐（标签与中文版相同，`lang: en`，permalink加`/en`）。
+- 三篇date为2026-12-15 10:30/10:40/10:50 +0800。自查结果见PR描述（构建、htmlproofer、lint、正文守卫）。
+
 ### 2026-12-11 · Muse · 修复首页分页越界空链接（PR #18）
 - PR #17 合并后 Build and Deploy 运行 #45 的 htmlproofer 报 8 处空 href（index 2 处、page2 6 处），根因是 _layouts/home.html 用含英文镜像的分页总数去索引按 lang 过滤后的中文文章数组、越界取到 nil 渲染出空卡片；本 PR 只改该文件一处，把切片终点钳制到过滤后数组的真实末尾。本地无 Ruby 未跑生产构建，待仓主合并后以 CI 结果为准。
 
