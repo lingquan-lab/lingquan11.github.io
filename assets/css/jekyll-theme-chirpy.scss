@@ -625,7 +625,7 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
 
   dl {
     display: grid;
-    grid-template-columns: 3.6rem minmax(0, 1fr);
+    grid-template-columns: minmax(3.6rem, max-content) minmax(0, 1fr);
     gap: 0.4rem 1rem;
     margin: 0 0 0.85rem;
   }
@@ -890,6 +890,10 @@ $zq-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Li
   .card-text {
     -webkit-line-clamp: 3;
   }
+}
+
+:lang(en) #post-list .card-wrapper.zq-featured .card-body::before {
+  content: 'FEATURED';
 }
 
 /* 日期、标签等元信息用等宽字体 */

@@ -5,36 +5,40 @@ permalink: /en/about/
 lang: en
 ---
 
-I am Yan Junchen, known online as Lingquan (零醛). A first-year undergraduate in Electronic Information at Southeast University.
+I'm Junchen Yan (Lingquan / 零醛 online), a first-year Electronic Information undergraduate at Southeast University.
 
-I have switched my direction to AI Infra, landing on CUDA + operator optimization. The reason is simple: fast feedback, results that can be publicly verified, and a healthy open-source ecosystem.
+I'm focusing on AI infrastructure, specifically CUDA and operator optimization: feedback loops are fast, results can be verified in public, and the open-source ecosystem is strong.
 
-Right now I am cutting in along two lines: on the software side, C++ performance engineering; on the hardware side, I have walked the whole digital IC front end (RTL, simulation, synthesis) and FPGA bring-up once.
+Right now I'm building foundations along two tracks: C++ and CUDA performance engineering alongside upstream open-source contributions on the software side, and a complete pass through digital IC design (RTL, simulation, synthesis, and an open-source SKY130 backend run) plus FPGA bring-up on the hardware side.
 
-## What I have done
+## What I've built
 
-**C++ matrix multiplication performance analysis and optimization** (since Oct 2026, in progress)
+**C++ matrix multiplication performance analysis and optimization** (since Oct 2026; SIMD completed, v1.0 wrap-up remaining)
 
-The repository cpp-matmul-performance is public. Days 1–8 are done: correctness verification, timing methodology, loop-order comparison, blocking, and compiler-flag comparison. Changing nothing but the loop order made n = 128 8.45× faster and n = 256 9.38× faster, 5 runs per size, all passed. All 75 blocking runs passed; blocking at 64 was fastest within the blocking group, but n = 128 and 256 still lost to ikj; negative results are recorded as-is, and no cache conclusions are reverse-inferred from timings. Next is SIMD, planned to wrap up before Dec 10.
+Public repository: `cpp-matmul-performance`. Completed correctness checks, timing methodology, loop-order comparisons, tiling (blocking), compiler-flag comparisons, and AVX2 SIMD benchmarks. Changing loop order alone sped up `n = 128` by 8.45× and `n = 256` by 9.38× (5 runs per size, all passing correctness checks). All 75 tiled runs passed as well; block size 64 was the fastest tiled configuration, yet still ran slower than plain `ikj` at `n = 128` and `n = 256`. In the SIMD stage (merged Dec 9, 2026), hand-written AVX2 reached 1.20× (`n = 512`), 1.18× (`1024`), and 1.12× (`2048`) over `/O2`: well short of the naive 8× ceiling, and slower at all three sizes than compiler-vectorized `ikj (/O2 /arch:AVX2)`. I record negative results as they are and don't infer cache hit rates from wall-clock timings alone; the remaining step is the Chapter 6 v1.0 release summary.
+
+**Upstream open-source AI infrastructure contributions** (since Dec 2026, ongoing)
+
+Four upstream PRs merged into `main`: [NVIDIA/cccl #13180](https://github.com/NVIDIA/cccl/pull/13180) (preserving cv-qualifiers across host `std::pointer_traits` specializations in Thrust and libcudacxx), [jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471) (replacing a `float32` histogram with `jnp.bincount` in Megablox grouped matmul tile scheduling), [deepspeedai/DeepSpeed #9303](https://github.com/deepspeedai/DeepSpeed/pull/9303) (widening Triton `layer_norm` row offsets to `int64` to prevent `int32` pointer overflow on large tensors), and [sgl-project/sglang #57264](https://github.com/sgl-project/sglang/pull/57264) (validating packaged file completeness before symlinking the shared FlashInfer JIT source cache). Thirty-two additional upstream PRs are under review across vLLM, FlashInfer (with [#10790](https://github.com/flashinfer-ai/flashinfer/pull/10790) and [#10818](https://github.com/flashinfer-ai/flashinfer/pull/10818) maintainer-approved), Triton, Apache TVM, TensorRT-LLM, Megatron-LM, OpenXLA/XLA, and related projects, alongside 50 upstream peer PR reviews.
 
 **1×4 systolic array MAC unit** (completed independently)
 
-Starting from the spec: weight-stationary, unsigned 8-bit inputs, 24-bit accumulation, two register stages aligning the partial sums. Verilog RTL, an independent Python golden model, a self-checking testbench, and Yosys synthesis, run end to end. Synthesis produced 1859 cells and 227 flip-flops, no latches, no combinational loops, no warnings, and the flip-flop count matches the RTL register bit widths bit for bit. The 4 directed cases include full scale; functional simulation all passed. The boundary is stated too: generic synthesis only — no technology mapping, timing analysis, or place-and-route.
+Started by defining the hardware spec: weight-stationary dataflow, unsigned 8-bit inputs, 24-bit accumulation, and two pipeline register stages to align partial sums. Took it from Verilog RTL through an independent Python golden model, a self-checking testbench, and Yosys synthesis. Synthesis produced 1859 cells and 227 flip-flops with zero latches, combinational loops, or warnings, and the flip-flop count matches the RTL register widths bit for bit. All 4 directed test cases (including full-scale inputs) passed functional simulation. Scope limit: generic synthesis only, without technology mapping, static timing analysis, or place-and-route (later explored end to end from RTL to GDS on SKY130 for a 2×2 array in `systolic2x2-asic-backend`).
 
 **FPGA on-board verification** (completed Nov 14, 2026)
 
-The board is an ALIENTEK Da Vinci Pro, XC7A100T. Vivado synthesis and implementation all passed, timing closed with Setup WNS = +0.049 ns and 0 violating endpoints; the bitstream programmed successfully, and the 4 built-in on-board cases measured 4/4 passed. The downloader got stuck on the way: the Digilent Adept runtime bundled with Vivado is incompatible with Windows 11, and it took layer-by-layer troubleshooting down to the driver level to pin it down.
+Target board: ALIENTEK DaVinci Pro (`XC7A100T`). Vivado synthesis and implementation both passed, closing timing with Setup WNS = `+0.049 ns` and 0 failing endpoints. After programming the bitstream, all 4 built-in hardware test cases passed on the board (4/4). Hit a JTAG programmer failure along the way: the Digilent Adept runtime bundled with Vivado is incompatible with Windows 11, which took layer-by-layer debugging down to the USB/JTAG driver stack to isolate.
 
-**RoboMaster 3SE team, electrical control group · gripper subgroup**
+**RoboMaster 3SE team · Embedded Controls Group (Gripper Subteam)**
 
-The GM6020 is driven independently. The DM4310 was integrated into the team project and ran CAN send/receive, enable + feedback parsing, position closed loop, and an automatic open-close cycle the same day. The PID was tuned on the motor's built-in cascaded PI with single-variable comparisons — baseline, speed cap, position KP, position KI in order — settling on KP = 94, KI = 2, speed cap 4 rad/s.
+Wrote a standalone driver for the GM6020 motor. Integrated the DM4310 motor into the team codebase and got CAN TX/RX, motor enable, feedback parsing, closed-loop position control, and automated open-close cycling running the same day. Tuned the motor's built-in cascaded PI controller one variable at a time (baseline, speed limit, position `KP`, then position `KI`), settling on `KP = 94`, `KI = 2`, and a `4 rad/s` speed cap.
 
-## What I am working on now
+## What I'm working on now
 
-- cpp-matmul wrap-up: the SIMD kernel + a data-flow ledger + a showcase summary
-- SRTP: topological photonic crystal thermal radiation control; I am responsible for literature organization, basic computation + data re-checking
-- ICM (Interdisciplinary Contest in Modeling): I am responsible for organizing and maintaining the materials library, work library, and skills library, plus workflow design
+- Step-by-step CUDA SGEMM optimization on an RTX 5060 Laptop GPU (`AI-Infra-Learning`, Campaign C1: hardware roofline checked at 384 GB/s bandwidth and 9.68 TFLOPS FP32 peak under the 50 W cap, harness built), alongside upstream AI infrastructure contributions and the `cpp-matmul-performance` v1.0 release wrap-up
+- SRTP (undergraduate research): thermal radiation control in topological photonic crystals; handling literature review, baseline calculations, and data verification
+- ICM (Interdisciplinary Contest in Modeling): maintaining our reference library, project workspace, and agent skills library, plus workflow design
 
 ## This site
 
-Built on Nov 21, 2026. Technical posts only, with one hard standard per post: at least two of code, formulas, data, and principle breakdowns. I only write about what I have actually done; where I have not figured something out, I state the sticking point frankly; numbers I cannot reproduce do not get written.
+Launched Nov 21, 2026. Technical posts only, with one hard rule: every post must contain at least two of code, math, measured data, and first-principles breakdowns. I write only about work I've actually done, state openly where I'm stuck, and leave out any number I can't reproduce.

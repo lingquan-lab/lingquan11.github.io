@@ -23,6 +23,7 @@ from pathlib import Path
 UPSTREAM = "lingquan11/lingquan11.github.io"
 OWNER = "lingquan11"
 CATEGORIES = ["项目实录", "深研自述"]
+EN_CATEGORIES = {"Project Records": "项目实录", "Research Notes": "深研自述"}
 HEADINGS_RULE_SINCE = dt.date(2026, 11, 22)  # README 写入「用##小标题分段」的日期
 CADENCE_WARN, CADENCE_STRONG = 7, 14
 REDLINE_WINDOW_DAYS = 30
@@ -155,16 +156,20 @@ def check_posts(root: Path, today: dt.date, rep: Report):
     else:
         rep.add(OK_SEC, "cadence", f"最新文章《{title}》，{days} 天前。")
 
-    # 栏目覆盖与合法性
+    # 栏目覆盖与合法性（英文镜像文章校验 EN_CATEGORIES，不重复计入中文栏目篇数）
     counts = {c: 0 for c in CATEGORIES}
     for x in posts:
+        is_en = x["fm"].get("lang") == "en"
         cats = x["fm"].get("categories")
         cats = cats if isinstance(cats, list) else ([cats] if cats else [])
         for c in cats:
-            if c in counts:
+            if not is_en and c in counts:
                 counts[c] += 1
+            elif is_en and c in EN_CATEGORIES:
+                pass
             else:
-                rep.add(OWNER_SEC, "category-invalid", f"{x['file']} 的分类「{c}」不在约定的两栏内（{'/'.join(CATEGORIES)}）。")
+                valid = "/".join(EN_CATEGORIES) if is_en else "/".join(CATEGORIES)
+                rep.add(OWNER_SEC, "category-invalid", f"{x['file']} 的分类「{c}」不在约定范围内（{valid}）。")
         if not cats:
             rep.add(OWNER_SEC, "category-invalid", f"{x['file']} 没有分类。")
     for c, n in counts.items():

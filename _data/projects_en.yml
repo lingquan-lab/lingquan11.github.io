@@ -1,59 +1,55 @@
-# English project cards for /en/projects/ (read by _includes/project-cards-en.html). Mirror of _data/projects.yml.
-# Same rules: every number needs a source; what is not done is written as not done; status kept current.
-# status_kind: active (in progress) / done (completed) / open (open-sourced) / team (team role)
-# id: short English name, do not change (floorplan and card anchors rely on it).
-
 - id: cpp-matmul
   title: C++ Matrix Multiplication Performance Analysis and Optimization
   status: In progress
   status_kind: active
   meta: "Since Oct 2026 · SIMD done, v1.0 wrap-up remaining"
   stack: [C++]
-  metric: { value: "8.45×", label: Loop order alone, speedup at n = 128 }
+  metric: { value: "8.45×", label: Speedup at n = 128 from loop order alone }
   bullets:
-    - "Loop order alone: **8.45×** faster at n = 128, **9.38×** at n = 256; 5 runs per size, all passed"
-    - All 75 blocking runs passed; blocking at 64 was fastest within the blocking group, but n = 128 and 256 still lost to ikj — the negative result is recorded as-is
-    - "Done, Days 1–8: correctness verification, timing methodology, loop order, blocking, compiler-flag comparison"
-    - "SIMD done (merged 2026-12-09): hand-written AVX2 is **1.20× (n = 512), 1.18× (1024), 1.12× (2048)** faster than the /O2 build — far below the expected 8×, and all three sizes are slower than the compiler-auto-vectorized ikj (/O2 /arch:AVX2); the negative result is recorded as-is"
-    - "Not done: the v1.0 summary and Release (Chapter 6 of the repository, not started)"
+    - "Changing loop order alone: **8.45×** faster at n = 128 and **9.38×** faster at n = 256 (5 runs per size, all passing)"
+    - "All 75 tiled runs passed; block size 64 led the tiled group, but still ran slower than plain ikj at n = 128 and n = 256 (negative result recorded as-is)"
+    - "Completed Days 1–8: correctness checks, timing methodology, loop order, tiling, and compiler-flag comparisons"
+    - "SIMD completed (merged 2026-12-09): hand-written AVX2 reached **1.20× (n = 512), 1.18× (1024), and 1.12× (2048)** over `/O2`, well short of the naive 8× ceiling and slower at all three sizes than compiler-vectorized ikj (`/O2 /arch:AVX2`); documented as a negative result"
+    - "Remaining: v1.0 summary and GitHub Release (Chapter 6 in the repository, not yet started)"
   links:
     - { text: "GitHub: cpp-matmul-performance", url: "https://github.com/lingquan11/cpp-matmul-performance" }
     - { text: "Lab: loop order (Chinese)", url: /lab/loop-order/ }
     - { text: Project kickoff, url: /en/2026/10/22/cpp-matmul-start/ }
     - { text: Retrospective (1), url: /en/2026/11/22/cpp-matmul-retrospective-1/ }
     - { text: Retrospective (2), url: /en/2026/11/24/cpp-matmul-retrospective-2/ }
+    - { text: Retrospective (3), url: /en/2026/12/10/cpp-matmul-retrospective-3/ }
 
 - id: cuda-sgemm
-  title: CUDA SGEMM Ladder Optimization
+  title: Step-by-Step CUDA SGEMM Optimization
   status: In progress
   status_kind: active
   meta: "Since Dec 2026 · RTX 5060 Laptop GPU (8 GB)"
   stack: [CUDA]
-  metric: { value: "384 GB/s", label: Memory bandwidth computed by hand from measured parameters, matching the official spec }
+  metric: { value: "384 GB/s", label: Memory bandwidth derived from queried hardware clocks, matching NVIDIA's spec }
   bullets:
-    - "First CUDA program done: device-info read out **26 SMs, 32 MB L2**; vector-add **PASS**ed at n = 16777216 and n = 1000003 (element-wise comparison against CPU results)"
-    - "Theoretical peaks computed by hand: FP32 peak **9.68 TFLOPS** (1455 MHz, this machine's 50 W power cap; the official Boost range corresponds to 9.68–16.62 TFLOPS); memory bandwidth **384.03 GB/s**, matching the official 384 GB/s"
-    - "SGEMM project skeleton built (2026-12-09): CMake (arch 120, Release, links cuBLAS), a kernel registry, run.sh — one new kernel version is one new file plus one registry line"
-    - "Not done: the SGEMM kernel versions and the verification/timing framework (verification comes with the next task; the skeleton itself does not include it)"
+    - "Initial CUDA checks complete: `device-info` reports **26 SMs and 32 MB L2**; `vector-add` **passed** (`PASS`) at n = 16777216 and n = 1000003 (element-wise check against CPU reference)"
+    - "Hand-calculated roofline ceilings: **9.68 TFLOPS** FP32 peak at 1455 MHz under this laptop's 50 W power cap (9.68–16.62 TFLOPS across the official Boost range), and **384.03 GB/s** memory bandwidth (matching the 384 GB/s spec)"
+    - "SGEMM harness built (2026-12-09): CMake (arch 120, Release, linked against cuBLAS), kernel registry, and `run.sh`, so each new kernel takes one source file and one registry entry"
+    - "Not yet implemented: SGEMM kernel stages and the verification/timing harness (scheduled next; not part of the initial skeleton)"
   links:
     - { text: "GitHub: AI-Infra-Learning (C1 branch)", url: "https://github.com/lingquan11/AI-Infra-Learning/tree/c1/first-matmul" }
 
 - id: asic-2x2
-  title: 2×2 Systolic Array ASIC Backend, Full Flow
+  title: "2×2 Systolic Array: Open-Source ASIC Backend Flow"
   status: Completed
   status_kind: done
   meta: Nov 2026
-  stack: [Verilog, Open-source EDA toolchain, SKY130]
-  metric: { value: "984→0", label: Detailed-routing violations converged, GDS produced }
+  stack: [Verilog, Open-source EDA, SKY130]
+  metric: { value: "984→0", label: Detailed-routing violations resolved; GDS generated }
   bullets:
-    - A fully open-source toolchain (Yosys/eqy, OpenSTA, OpenROAD, Magic, Netgen) with the SKY130 PDK ran the whole flow — formal equivalence → technology mapping → STA → place-and-route → GDS → DRC/LVS
-    - Technology mapping produced 2243 cells, 182 flip-flops, 19215 µm² of area; detailed-routing violations converged from 984 to 0 and the GDS was produced
-    - DRC clean; LVS matched layout against netlist (2295 devices, 2332 nets, all consistent)
-    - "Timing not closed: after routing, 0.25 ns short of the 10 ns trial constraint (the critical path is the accumulator's 23-level carry chain), equivalent fmax about 97.6 MHz"
-    - "Not done: DFT; not a foundry sign-off (open-source rule checks, single-corner STA, estimated parasitics)"
+    - "Ran the full RTL-to-GDS flow on SKY130 with open-source EDA tools (Yosys/EQY, OpenSTA, OpenROAD, Magic, Netgen): formal equivalence → technology mapping → STA → place-and-route → GDS → DRC/LVS"
+    - "Technology mapping produced 2243 cells and 182 flip-flops in 19215 µm²; detailed routing converged from 984 violations to 0 and generated final GDS"
+    - "DRC clean (0 violations); LVS matched layout against netlist across all 2295 devices and 2332 nets"
+    - "Timing did not close under the 10 ns trial constraint: post-route setup slack was 0.25 ns short (limited by the accumulator's 23-stage carry chain), corresponding to ~97.6 MHz fmax"
+    - "Scope limits: no DFT, and not foundry sign-off quality (open-source rule decks, single-corner STA, estimated parasitics)"
   links:
     - { text: "GitHub: systolic2x2-asic-backend", url: "https://github.com/lingquan11/systolic2x2-asic-backend" }
-    - { text: Full backend write-up, url: /en/2026/11/22/systolic2x2-asic-backend/ }
+    - { text: Backend flow write-up, url: /en/2026/11/22/systolic2x2-asic-backend/ }
 
 - id: mac-1x4
   title: 1×4 Systolic Array MAC Unit
@@ -63,10 +59,10 @@
   stack: [Verilog, Python, Yosys]
   metric: { value: "1859", label: Synthesized cells, 227 flip-flops }
   bullets:
-    - "Spec: weight-stationary, unsigned 8-bit inputs, 24-bit accumulation, two register stages aligning the partial sums"
-    - An independent Python golden model, a self-checking testbench, and 4 directed cases (including full scale) all passed functional simulation
-    - Yosys synthesis produced **1859 cells, 227 flip-flops**, no latches, no combinational loops, no warnings
-    - "Not done: technology mapping, timing analysis, place-and-route (generic synthesis only)"
+    - "Spec: weight-stationary dataflow, unsigned 8-bit inputs, 24-bit accumulation, and two pipeline stages aligning partial sums"
+    - "Verified against an independent Python golden model with a self-checking testbench; all 4 directed cases (including full-scale inputs) passed functional simulation"
+    - "Yosys synthesis produced **1859 cells and 227 flip-flops** with 0 latches, 0 combinational loops, and 0 warnings"
+    - "Scope limits: generic synthesis only (no technology mapping, static timing analysis, or place-and-route)"
   links:
     - { text: "GitHub: systolic-mac-1x4", url: "https://github.com/lingquan11/systolic-mac-1x4" }
     - { text: Two months into the semester, url: /en/2026/11/08/systolic-mac-1x4/ }
@@ -75,37 +71,37 @@
   title: FPGA On-Board Verification
   status: Completed
   status_kind: done
-  meta: "Nov 14, 2026 · ALIENTEK Da Vinci Pro (XC7A100T)"
+  meta: "Nov 14, 2026 · ALIENTEK DaVinci Pro (XC7A100T)"
   stack: [Vivado, FPGA]
-  image: { path: /assets/img/projects/fpga-board.webp, alt: ALIENTEK Da Vinci Pro board powered on and running }
-  metric: { value: "+0.049ns", label: Setup WNS, 0 violating endpoints }
+  image: { path: /assets/img/projects/fpga-board.webp, alt: ALIENTEK DaVinci Pro board powered on and running }
+  metric: { value: "+0.049ns", label: Setup WNS, 0 failing endpoints }
   bullets:
-    - "Vivado synthesis and implementation passed, timing closed: **Setup WNS +0.049 ns**, 0 violating endpoints"
-    - Bitstream programmed successfully; the 4 built-in on-board cases measured **4/4 passed**
-    - Tracked down and fixed a downloader failure caused by the Digilent Adept runtime being incompatible with Windows 11
+    - "Vivado synthesis and implementation passed with timing closed: **Setup WNS +0.049 ns**, 0 failing endpoints"
+    - "Programmed bitstream onto the board; all 4 built-in hardware test cases **passed (4/4)**"
+    - "Diagnosed and fixed a JTAG programmer failure caused by a Windows 11 incompatibility in the bundled Digilent Adept runtime"
   links:
-    - { text: "Write-up: from RTL to on-board verification", url: /en/2026/11/23/1x4-systolic-mac-fpga/ }
+    - { text: "Write-up: from RTL to FPGA board verification", url: /en/2026/11/23/1x4-systolic-mac-fpga/ }
 
 - id: ai-chip-explorer
-  title: "ai-chip-explorer: A Skill for Exploring Research Directions"
+  title: "ai-chip-explorer: Agent Skill for Exploring Research Directions"
   status: v1 open-sourced
   status_kind: open
-  meta: Continuously improved
+  meta: Actively maintained
   stack: []
   bullets:
-    - Learn what each direction actually does in research and in industry, and find the ones that interest you through conversation and lightweight mini-projects
-    - Find research ideas from scratch or sharpen existing ones; AI chips by default
+    - "Walks through what different subfields actually involve in research and industry, using guided conversation and small hands-on projects to narrow down interests"
+    - "Helps brainstorm research ideas from scratch or refine an existing topic, defaulting to AI chip architecture"
   links:
     - { text: "GitHub: ai-chip-explorer", url: "https://github.com/lingquan11/ai-chip-explorer" }
     - { text: Release notes, url: /en/2026/10/29/ai-chip-explorer/ }
 
 - id: robomaster
-  title: RoboMaster 3SE Team, Electrical Control Group
-  status: Gripper subgroup
+  title: RoboMaster 3SE Team · Embedded Controls Group
+  status: Gripper subteam
   status_kind: team
   meta: ""
   stack: []
   bullets:
-    - GM6020 driven independently; the DM4310 was integrated into the team project and ran CAN send/receive, enable, and feedback parsing the same day
-    - Single-variable tuning on the motor's built-in cascaded PI settled on KP 94, KI 2, speed cap 4 rad/s
+    - "Wrote a standalone driver for the GM6020 motor; integrated the DM4310 into the team codebase with working CAN TX/RX, motor enable, and feedback parsing on day one"
+    - "Tuned the motor's built-in cascaded PI controller one variable at a time, settling on KP = 94, KI = 2, and a 4 rad/s speed cap"
   links: []

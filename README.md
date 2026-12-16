@@ -4,20 +4,20 @@
 
 ## English
 
-# Lingquan · Tech Records (Blog Source Code)
+# Lingquan · Engineering Notes (Blog Source)
 
-This site is built with Jekyll (a static site generator) and hosted on GitHub Pages. Pushing to the `main` branch deploys it automatically. Address: https://lingquan11.github.io
+Built with Jekyll and hosted on GitHub Pages. Pushing to `main` triggers an automatic deployment. Live site: https://lingquan11.github.io
 
-## Content Structure (Final)
+## Content Structure
 
-- A purely technical blog with only two columns: **Project Records** and **In-Depth Research Notes**
-- Content red line: every post must contain at least two of code, formulas, data, and principle breakdowns; non-technical content does not go on the site
-- Six-part template for each post: problem and background, core principles, implementation or derivation, data and validation, pitfalls and boundaries, references
+- Strictly technical posts, organized into two categories: **Project Records** (`项目实录`) and **Research Notes** (`深研自述`)
+- Minimum bar: every post must include at least two of code, math, measured data, and first-principles breakdowns; non-technical writing stays off the site
+- Six-part structure for new posts: problem and background, core principles, implementation or derivation, data and validation, pitfalls and scope limits, and references
 
-## How to Publish a New Post
+## Publishing a New Post
 
-1. Create a new file in the `_posts/` directory, named in the format `YYYY-MM-DD-english-short-title.md`
-2. The front matter is fixed as:
+1. Create `_posts/YYYY-MM-DD-short-english-slug.md`
+2. Start with this front matter:
 
 ```yaml
 ---
@@ -28,17 +28,17 @@ categories: 项目实录
 ---
 ```
 
-For categories, use only 「项目实录」 (Project Records) or 「深研自述」 (In-Depth Research Notes).
+Use only `项目实录` (mapped to `Project Records` on English mirror posts) or `深研自述` (`Research Notes`).
 
-3. Write the body in Markdown; use `$$...$$` for display formulas and `$...$` for inline ones, and label code blocks with the language name
-4. Commit and push; the post goes live in about 1 minute
+3. Write the body in Markdown. Use `$$...$$` for display math, `$...$` for inline math, and explicit language tags on fenced code blocks
+4. Commit and push; GitHub Pages deploys in roughly a minute
 
-## Writing Rules (Set by Me)
+## Personal Writing Rules
 
-- Only write about things I have actually done; for anything I have not figured out, write the sticking point down as it is
-- Performance numbers must state the machine, the size, and the measurement method; it only counts if it is reproducible
-- About one post a week; not going silent takes priority over writing long
-- New posts follow the six-part template, split with `##` headings (one per part, `###` for subdivisions within a part); the post page auto-generates a table of contents from them; existing posts are not retrofitted
+- Write only about work I have actually done. When I hit a wall or haven't figured something out yet, document the exact sticking point as it stands
+- Every performance number must specify the hardware, problem size, and measurement method. If a result can't be reproduced, it doesn't count
+- Aim for roughly one post a week; staying consistent matters more than writing long
+- Split new posts across the six-part structure using `##` headings (`###` for subsections) so the page generates a table of contents automatically; older posts stay as originally published
 
 ## Tag Vocabulary
 
@@ -54,13 +54,13 @@ Approved tags:
 - Git
 - Docker
 
-How to write them: add a line right below `categories` in the front matter, e.g. `tags: [C++, 矩阵乘法, 性能优化]`.
+Usage: add `tags` right below `categories` in the front matter, e.g. `tags: [C++, 矩阵乘法, 性能优化]`.
 
 Rules:
 
-- Prefer tags from this vocabulary for new posts
-- If a new tag is truly needed, get the repo owner's approval first, add it to this vocabulary, and only then use it
-- Do not coin near-synonym tags (e.g. since 「性能优化」 already exists, do not use 「性能调优」 or 「优化」)
+- Use existing tags from this list whenever possible
+- Get the repo owner's approval before introducing a new tag, and add it to the list above before using it in a post
+- Do not coin near-synonyms (e.g. `性能优化` already exists, so do not add `性能调优` or `优化`)
 
 ---
 

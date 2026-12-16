@@ -23,7 +23,7 @@
 2. front matter：
    - `title`：英文标题（忠实翻译，不另起标题）
    - `date`：与中文版逐字相同
-   - `categories`：英文分类名（现行映射：`项目实录` → `Project Records`；新增分类时先在此补映射）
+   - `categories`：英文分类名（现行映射：`项目实录` → `Project Records`，`深研自述` → `Research Notes`；新增分类时先在此补映射）
    - `tags`：**与中文版完全相同**（沿用 README 标签词表，不另造英文标签；这是为了不违反标签词表规则，标签页全站共用）
    - `image`：路径与中文版相同，`alt` 译成英文
    - `lang: en`

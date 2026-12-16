@@ -5,7 +5,7 @@ permalink: /en/projects/
 lang: en
 ---
 
-Projects I have done and am doing. Every number comes from repository records and the [About]({{ '/en/about/' | relative_url }}) page; methods and environments are in each repository.
+Completed and ongoing projects. Every metric is taken directly from repository logs or the [About]({{ '/en/about/' | relative_url }}) page; measurement setups and test environments are documented in each repository.
 
 {% comment %} Content lives in _data/milestones_en.yml and _data/projects_en.yml; this file only lays it out. The floorplan overview is currently Chinese-only. {% endcomment %}
 

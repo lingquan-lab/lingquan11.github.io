@@ -1,64 +1,64 @@
 ---
 layout: post
-title: "A 1×4 Systolic Array MAC Unit: From RTL to On-Board Verification"
+title: "A 1×4 Systolic Array MAC Unit: From RTL to FPGA Board Verification"
 date: 2026-11-23 22:33:00 +0800
 categories: Project Records
 tags: [脉动阵列]
 image:
   path: /assets/img/posts/1x4-systolic-mac-fpga/cover.webp
-  alt: On-board test on the DaVinci Pro development board, with the power light and LED0 lit
+  alt: Hardware test on the DaVinci Pro development board, with the power LED and LED0 lit
 lang: en
 permalink: /en/2026/11/23/1x4-systolic-mac-fpga/
 ---
 
 ## 1. Problem and Background
 
-Two months into my first semester of university, I did a minimum-scale hardware exercise: a 1×4 systolic array multiply-accumulate unit. The architecture follows the classic systolic array from the textbooks (proposed by H. T. Kung in 1978, and also the core idea behind TPUs and NPUs); I used its smallest teaching-scale form for practice, and worked through the implementation from scratch in collaboration with Claude Code. Laying out a large 2D array directly tends to tangle dataflow problems together with routing congestion, so I first built this single 1×4 row — running the full chain of weight preload → x inflow → partial-sum handoff — before considering a larger scale.
+Two months into my first semester of college, I built a minimal hardware project: a 1×4 systolic array multiply-accumulate (MAC) unit. The architecture comes from H. T. Kung's classic 1978 textbook systolic array, the same core structure behind modern TPUs and NPUs. I picked the smallest toy size to learn on and built it from scratch with Claude Code. Jumping straight to a large 2D array tangles dataflow bugs up with routing congestion, so I built a single 1×4 row first to get weight preloading, `x` streaming, and partial-sum forwarding working end to end before scaling up.
 
-The work proceeded in two steps: on 2026-11-08 I first ran through the front end locally with open-source tools (specification → Verilog → Python golden model cross-check → self-checking testbench → Yosys generic synthesis), and then added the FPGA board-level wrapper, timing closure, and on-board measurement. Before going to the board I set three acceptance criteria: all 4 preset test cases pass, Vivado implementation timing converges (Setup WNS >= 0), and all on-board UART messages pass. This post covers only the single 1×4 row; the full digital IC backend flow for a 2×2 array is in a separate post, and the 4×4 array is currently still at the finalized-specification stage — the boundaries are stated at the end.
+The work ran in two stages. On 2026-11-08, I completed the front-end flow locally with open-source tools (spec → Verilog → Python golden model cross-check → self-checking testbench → Yosys generic synthesis), and then added the FPGA board wrapper, timing closure, and hardware testing. Before flashing the board, I set three acceptance criteria: all 4 preset test cases pass in simulation, Vivado implementation meets timing (`Setup WNS >= 0`), and all UART test reports from the board pass. This post covers only the 1×4 row. The full open-source ASIC backend run for a 2×2 array is documented in a separate post, and the 4×4 version stops at a frozen specification for now.
 
-The experiment and board environment are fixed as follows:
-* **Development board**: Zhengdian Atom (ALIENTEK) DaVinci Pro development board (baseboard + CF7A100B core board, XC7A100T-FGG484-2), borrowed from senior 田伟龙 (Tian Weilong)
-* **EDA and simulation tools**: Yosys (early generic synthesis); Vivado 2020.2; a Verilator self-checking bench (`tb_fpga_top.v` + `sim_main.cpp`) and Vivado XSim (`tb_wave.v`, waveform added on 2026-11-23)
-* **Board session time and place**: 2026-11-14, RM lab
+Hardware and tool setup:
+* **Development board**: ALIENTEK (Zhengdian Atom) DaVinci Pro (baseboard + CF7A100B core board, XC7A100T-FGG484-2), borrowed from Tian Weilong, an upperclassman
+* **EDA and simulation tools**: Yosys (initial generic synthesis); Vivado 2020.2; a Verilator self-checking testbench (`tb_fpga_top.v` + `sim_main.cpp`) and Vivado XSim (`tb_wave.v`, waveform captured on 2026-11-23)
+* **Hardware test session**: 2026-11-14, RM Lab
 
 ---
 
-## 2. Core Principle: How the Two Data Chains Align Beats
+## 2. Core Principle: Cycle Alignment Across Two Data Paths
 
-The arithmetic of a 1×4 systolic array is direct:
+A 1×4 systolic row computes a 4-element dot product:
 
 $$y = W \cdot x = \sum_{i=0}^{3} w_i x_i$$
 
-The dataflow uses a weight-stationary strategy: the 4 weights $w_0 \sim w_3$ are first loaded one by one into the 4 PEs and stay fixed, and the input vector $x_0 \sim x_3$ then flows through the array from left to right, one beat at a time.
+The array uses a weight-stationary dataflow: the four weights $w_0$ through $w_3$ preload into the four PEs one per cycle and stay fixed, while the input vector $x_0$ through $x_3$ streams left to right, one element per cycle.
 
-The whole row can be fed continuously in natural order because of the speed difference between the two data chains inside `mac_pe`:
-* **x forwarding chain**: each PE has only 1 register stage, advancing 1 PE per beat.
-* **Partial-sum chain**: each PE has 2 register stages (`psum_mid` and `psum_out`), advancing 1 PE only every 2 beats — exactly half the speed of the x chain.
+Inputs can stream back to back in natural order because the two paths inside `mac_pe` advance at different rates:
+* **Activation (`x`) forwarding path**: 1 register stage per PE, so `x` advances one PE every cycle.
+* **Partial-sum path**: 2 register stages per PE (`psum_mid` and `psum_out`), so the partial sum advances one PE every 2 cycles, half the speed of `x`.
 
-Precisely because the partial sum lingers 1 extra beat in each PE, by the time the partial sum computed from $x_0$ in PE0 reaches PE1, it meets $x_1$, which started 1 beat later but travels faster. The input side can therefore feed $x_0, x_1, x_2, x_3$ in order, back to back, with no extra skew-delay registers inserted externally.
+Because each partial sum spends an extra cycle inside every PE, the partial sum computed from $x_0$ in PE0 reaches PE1 on the exact cycle as $x_1$, which entered the row one cycle later but travels twice as fast. That lets the input port accept $x_0, x_1, x_2, x_3$ on consecutive cycles with no external skew registers.
 
-In terms of timing beats, counting the beat that samples $x_0$ as beat 0, the whole-row latency is fixed at $\text{LAT}=2N=8$ ($N=4$). At beat 8, `done` goes high for 1 beat and `y_out` updates in sync; then `done` falls and `y_out` holds the current result until the next `done` arrives.
+Counting the cycle that samples $x_0$ as cycle 0, end-to-end row latency is fixed at $\text{LAT}=2N=8$ cycles ($N=4$). On cycle 8, `done` pulses high for one cycle while `y_out` latches the new sum; `done` then deasserts and `y_out` holds its value until the next `done` pulse.
 
-![systolic_row schematic: w_load, x_valid and data inputs on the left, 24-bit y_out and single-beat done on the right](/assets/img/posts/1x4-systolic-mac-fpga/vivado-schematic-dut.webp)
+![systolic_row schematic: w_load, x_valid and data inputs on the left, 24-bit y_out and 1-cycle done on the right](/assets/img/posts/1x4-systolic-mac-fpga/vivado-schematic-dut.webp)
 
 ---
 
 ## 3. Three-Layer Architecture and Board Wrapper
 
-The whole design is split into three layers of modules, wrapped layer by layer from the core to the board-level shell:
-1. **`mac_pe`**: a single multiply-accumulate processing element, with widths fixed at `DATA_W=8` and `ACC_W=24`, unsigned arithmetic, containing a single-stage x register and a two-stage partial-sum pipeline.
-2. **`systolic_row`**: instantiates $N=4$ `mac_pe` units in a row, loads the weights beat by beat in the order $w_0 \sim w_3$, and outputs `done` and `y_out`.
-3. **`fpga_top`**: the FPGA board-level shell.
+The RTL is organized into three module layers, from the inner PE out to the board wrapper:
+1. **`mac_pe`**: a single unsigned MAC processing element (`DATA_W=8`, `ACC_W=24`) containing a 1-stage `x` register and a 2-stage partial-sum pipeline.
+2. **`systolic_row`**: chains $N=4$ `mac_pe` instances in a row, shifts weights $w_0$ through $w_3$ in one per cycle, and drives `done` and `y_out`.
+3. **`fpga_top`**: the board-level FPGA wrapper.
 
-The development board has no ready-made bus interface — only buttons, LEDs, and a UART are available — so I wrapped it in a `fpga_top` layer that brings all control and observation out:
-* **Button debounce**: counts 1,000,000 cycles at a 50MHz clock (20ms), filters out mechanical bounce, and produces a single-beat `key_press`.
-* **Test-case state machine**: each button press switches to the next group of preset test vectors, automatically performing weight loading, activation input, and result latching.
-* **UART messages and LED readout**: sends `CASEn: Y=value EXP=expected PASS/FAIL` strings out at 115200 baud (divider ratio 434), and simultaneously raises `led_pass` or `led_fail` to give a hardware-readable result.
+With no host bus available in this setup, only push-buttons, LEDs, and UART were exposed, so I added an `fpga_top` wrapper to handle stimulus and readout on-chip:
+* **Button debounce**: counts 1,000,000 cycles at 50 MHz (20 ms) to filter contact bounce and emit a 1-cycle `key_press` pulse.
+* **Test-case state machine**: each button press advances to the next preset test vector, preloads weights, streams activations, and latches the result.
+* **UART report and LED readout**: transmits `CASEn: Y=value EXP=expected PASS/FAIL` strings at 115200 baud (clock divider 434) and drives `led_pass` or `led_fail` for direct visual readout on the board.
 
 ### Key Code Snippets
 
-The two-stage partial-sum pipeline in `rtl/mac_pe.v` (`psum_mid` and `psum_out`) is the key to the beat alignment of the whole design; the core register logic is as follows:
+The two-stage partial-sum pipeline (`psum_mid` and `psum_out`) in `rtl/mac_pe.v` aligns cycle timing across the row:
 
 ```verilog
 wire [2*DATA_W-1:0] prod = x_in * w_reg;
@@ -77,7 +77,7 @@ always @(posedge clk or negedge rst_n) begin
 end
 ```
 
-`fpga_top.v` contains a built-in constant table of 4 preset stimulus groups and expected values, bit-identical to the simulation golden file `golden_cases.vh`:
+`fpga_top.v` embeds a constant table of the 4 preset stimulus vectors and expected outputs, bit-identical to `golden_cases.vh` in simulation:
 
 ```verilog
 localparam [127:0] CASE_W = {
@@ -102,19 +102,19 @@ localparam [95:0] CASE_Y = {
 
 ### Key Parameters and Pin Assignments
 
-#### Table 1 Key design parameters (on-board measured values vs. simulation-scaled values)
+#### Table 1. Key design parameters (board hardware vs. scaled simulation)
 
-| Parameter | On-board value | Simulation value | Notes |
+| Parameter | Board value | Simulation value | Notes |
 |---|---|---|---|
-| System clock | 50MHz (period 20ns, clk=R4) | Bench period 10ns | Constraint create_clock 20ns |
-| UART divider CLKS_PER_BIT | 434 (≈115200 baud) | 16 | Source default 434 |
-| Debounce DEBOUNCE_CYCLES | 1,000,000 (20ms) | 32 | Source default |
-| Data width DATA_W / accumulator width ACC_W | 8/24 | Same | Unsigned multiply-accumulate |
-| Pipeline latency LAT | 8 beats (x0 sampled → done) | Same | 2N, N=4 |
+| System clock | 50 MHz (20 ns period, clk=R4) | Testbench period 10 ns | Constraint `create_clock` 20 ns |
+| UART divider `CLKS_PER_BIT` | 434 (≈115200 baud) | 16 | RTL default 434 |
+| Debounce `DEBOUNCE_CYCLES` | 1,000,000 (20 ms) | 32 | RTL default |
+| Data width `DATA_W` / accumulator width `ACC_W` | 8 / 24 | Same | Unsigned MAC |
+| Pipeline latency `LAT` | 8 cycles (`x0` sampled → `done`) | Same | `2N`, `N=4` |
 
-#### Table 2 Top-level pin assignments (checked against the Vivado I/O Ports report)
+#### Table 2. Top-level pin assignments (verified against Vivado I/O Ports report)
 
-| Signal | Pin | Direction | Level | Bank |
+| Signal | Pin | Direction | I/O Standard | Bank |
 |---|---|---|---|---|
 | clk | R4 | IN | LVCMOS15 (1.5V) | 34 |
 | key_n | T4 | IN | LVCMOS15 (1.5V) | 34 |
@@ -122,93 +122,93 @@ localparam [95:0] CASE_Y = {
 | led_pass | V9 | OUT | LVCMOS15 (1.5V) | 34 |
 | uart_txd | D17 | OUT | LVCMOS33 (3.3V) | 16 |
 
-![Full top-level schematic after synthesis: 76 cells, 447 nets; the large block in the middle is systolic_row](/assets/img/posts/1x4-systolic-mac-fpga/vivado-schematic-full.webp)
+![Post-synthesis top-level schematic: 76 cells and 447 nets, with systolic_row in the center](/assets/img/posts/1x4-systolic-mac-fpga/vivado-schematic-full.webp)
 
-![Vivado I/O Ports report: all 5 top-level pins Fixed, levels and banks consistent with the constraints](/assets/img/posts/1x4-systolic-mac-fpga/vivado-io-ports.webp)
+![Vivado I/O Ports report: all 5 top-level pins marked Fixed, with I/O standards and banks matching constraints](/assets/img/posts/1x4-systolic-mac-fpga/vivado-io-ports.webp)
 
 ---
 
-## 4. Data and Verification: Simulation, Timing Closure, and On-Board Testing
+## 4. Data and Verification: Simulation, Timing Closure, and Board Testing
 
 ### 4.1 Open-Source Front-End Verification and Board-Level Simulation (Yosys + Verilator + XSim)
 
-Before wrapping the FPGA shell, on 2026-11-08 I first ran the front-end flow for the core modules (`systolic_row` + `mac_pe`) locally: I wrote a golden model in Python for independent cross-checking, the self-checking testbench passed all 4 directed cases (including full scale), and then generic synthesis with Yosys produced 1859 cells and 227 flip-flops, with no latches, no combinational loops, and no warnings; the flip-flop count matched the RTL register bit widths bit for bit.
+Before adding the FPGA wrapper, I ran the core modules (`systolic_row` + `mac_pe`) through a local open-source front-end flow on 2026-11-08. A self-checking testbench verified all 4 directed cases (including full-scale inputs) against an independent Python golden model. Generic synthesis in Yosys produced 1859 cells and 227 flip-flops with zero latches, combinational loops, or warnings, matching the RTL register widths bit for bit.
 
-After adding the `fpga_top` shell, the board-level test vectors likewise cover 4 boundary situations: regular increments, 8-bit full amplitude (255), a zero weight, and all-ones.
+With `fpga_top` added, the board-level vectors cover the same four cases: sequential values, 8-bit full scale (255), a zero weight, and all ones.
 
-#### Table 3 The four preset test cases (constant table in the fpga_top.v source, bit-identical to golden_cases.vh)
+#### Table 3. Four preset test cases (`fpga_top.v` constant table, bit-identical to `golden_cases.vh`)
 
 | Case | W (w0..w3) | X (x0..x3) | Expected Y | Check |
 |---|---|---|---|---|
 | case0 | 4,3,2,1 | 8,7,6,5 | 70 | 32+21+12+5 |
-| case1 | 255,255,255,255 | 255,255,255,255 | 260100 | 4×255×255 (full amplitude) |
+| case1 | 255,255,255,255 | 255,255,255,255 | 260100 | 4×255×255 (full scale) |
 | case2 | 3,7,0,10 | 1,4,9,2 | 51 | 3+28+0+20 (includes a zero weight) |
 | case3 | 1,1,1,1 | 1,1,1,1 | 4 | All ones |
 
-The Verilator self-checking bench compares the UART output character by character; the original output of `eda-fpga-prep/sim_result.log` is as follows:
+The Verilator self-checking testbench checks the UART output character by character. `eda-fpga-prep/sim_result.log` records:
 > `TB RESULT: ALL PASS (4/4 cases, exact string match)`
 > The four message lines are, in order, `CASE0: Y=70 EXP=70 PASS`, `CASE1: Y=260100 EXP=260100 PASS`, `CASE2: Y=51 EXP=51 PASS`, and `CASE3: Y=4 EXP=4 PASS`.
 
-On 2026-11-23 I re-ran the complete case0 waveform with Vivado XSim (`tb_wave.v`), and the timeline matches segment by segment from left to right: at 1.0µs the button pulls low to trigger → at about 1.32µs debounce ends and `key_press` is produced → `w_load` loads the 4 weights in sequence → `x_valid` goes high and $x_0 \sim x_3$ are fed in consecutively → at about 1.46µs `done` goes high for 1 beat, `result_y` jumps to 70, and `led_pass` rises → afterwards `uart_txd` sends out the UART message frame by frame.
+On 2026-11-23, I captured the full `case0` waveform in Vivado XSim (`tb_wave.v`). Reading left to right: `key_n` pulls low at 1.0 µs → debounce finishes around 1.32 µs and emits `key_press` → `w_load` shifts in the 4 weights → `x_valid` asserts while $x_0$ through $x_3$ stream in on consecutive cycles → around 1.46 µs `done` pulses high for 1 cycle, `result_y` updates to 70, and `led_pass` asserts → `uart_txd` then shifts out the UART report frame by frame.
 
-![XSim waveform (case0): debounce completes at about 1.32µs; when done goes high, result_y jumps to 70 and led_pass rises](/assets/img/posts/1x4-systolic-mac-fpga/fpga-waveform-case0.webp)
-*(Note: this waveform image was captured on 2026-11-23 under scaled simulation parameters: CLKS_PER_BIT=16, DEBOUNCE_CYCLES=32, bench clock period 10ns.)*
+![XSim waveform (case0): debounce finishes around 1.32µs; when done pulses high, result_y updates to 70 and led_pass asserts](/assets/img/posts/1x4-systolic-mac-fpga/fpga-waveform-case0.webp)
+*(Note: waveform captured on 2026-11-23 under scaled simulation parameters: `CLKS_PER_BIT=16`, `DEBOUNCE_CYCLES=32`, and a 10 ns testbench clock period.)*
 
-### 4.2 Timing Closure: Look at the Path-Delay Composition First, Then Change the Implementation Strategy
+### 4.2 Timing Closure: Break Down Path Delay Before Changing Strategy
 
-On 2026-11-13 the first run of the default Vivado implementation failed timing: Setup WNS = -0.158ns, Setup TNS = -0.538ns, with 5 violating endpoints out of 764 checked endpoints.
+On 2026-11-13, the initial Vivado implementation run under default settings failed timing: Setup WNS = -0.158 ns and Setup TNS = -0.538 ns, with 5 failing endpoints out of 764 checked endpoints.
 
-Faced with violations, I didn't rush to change the RTL; I first took apart the worst path to look at its delay composition. The worst violating path runs from `result_y_reg` to `uart_data_reg`, with a total delay of 20.035ns:
-* **Logic delay**: 6.549ns
-* **Net delay**: 13.486ns
+Instead of editing RTL right away, I inspected the worst failing path. It ran from `result_y_reg` to `uart_data_reg` with a total delay of 20.035 ns:
+* **Logic delay**: 6.549 ns
+* **Net delay**: 13.486 ns
 * **Fanout**: 25
 
-Net delay accounts for more than 67% of the whole path. At root, the problem is that the 24-bit result register `result_y_reg` directly drives 25 loads — a high fanout — which stretches the wires during placement and routing; it has nothing to do with combinational logic depth.
+Net delay accounted for more than 67% of the path. The bottleneck was not combinational logic depth: the 24-bit result register `result_y_reg` directly drove a fanout of 25, stretching wire lengths during placement and routing.
 
-Since the root cause lay in routing and fanout, I first chose the approach with the lowest change cost: without touching a single line of RTL, on 2026-11-14 I switched the Vivado implementation strategy directly to `Performance_ExplorePostRoutePhysOpt` and re-ran placement, routing, and physical optimization. After the re-run, Setup WNS was pulled from -0.158ns up to +0.049ns, and the violating endpoints were cleared to zero.
+Because routing and fanout caused the violation, I tried the lowest-cost fix first. On 2026-11-14, without touching a line of RTL, I switched the Vivado implementation strategy to `Performance_ExplorePostRoutePhysOpt` and re-ran placement, routing, and post-route physical optimization. Setup WNS improved from -0.158 ns to +0.049 ns, and failing endpoints dropped to zero.
 
-#### Table 4 Timing before and after closure (Vivado 2020.2, impl_1, final Route Design report)
+#### Table 4. Timing before and after closure (Vivado 2020.2, `impl_1`, final Route Design report)
 
 | Metric | Before re-run (2026-11-13) | After re-run (2026-11-14) |
 |---|---|---|
-| Setup WNS | -0.158ns | +0.049ns |
-| Setup TNS | -0.538ns | 0.000ns |
-| Setup violating endpoints | 5/764 | 0/764 |
-| Hold WHS | +0.149ns | +0.149ns |
-| Hold violating endpoints | 0/764 | 0/764 |
-| Pulse Width WPWS | — | 9.500ns (violations 0/330) |
-| Conclusion line | Not converged | All user specified timing constraints are met |
+| Setup WNS | -0.158 ns | +0.049 ns |
+| Setup TNS | -0.538 ns | 0.000 ns |
+| Setup failing endpoints | 5/764 | 0/764 |
+| Hold WHS | +0.149 ns | +0.149 ns |
+| Hold failing endpoints | 0/764 | 0/764 |
+| Pulse Width WPWS | — | 9.500 ns (violations 0/330) |
+| Timing status | Timing not met | All user specified timing constraints are met |
 
-![Route Design timing summary table: WNS = +0.049ns, violating endpoints 0/764, all constraints met](/assets/img/posts/1x4-systolic-mac-fpga/vivado-timing-summary-route.webp)
+![Route Design timing summary table: WNS = +0.049ns, failing endpoints 0/764, all constraints met](/assets/img/posts/1x4-systolic-mac-fpga/vivado-timing-summary-route.webp)
 
-Opening the Device placement view, the whole 1×4 design occupies only a small patch of logic resources in the lower-right corner of the XC7A100T chip, and routing space is ample; so after switching to the physical-optimization strategy, the tool quickly squeezed the fanout and detours into the 20ns clock period.
+In Vivado's Device view, the entire 1×4 design occupies only a small cluster of logic in the lower-right corner of the XC7A100T, leaving plenty of routing space. Once post-route physical optimization was enabled, Vivado quickly pulled the high-fanout nets inside the 20 ns clock period.
 
-![Device placement view: the small cyan cluster is this design's actual footprint, in the chip's lower-right region](/assets/img/posts/1x4-systolic-mac-fpga/vivado-device-layout.webp)
+![Device placement view: the small cyan cluster in the lower-right corner is this design's footprint](/assets/img/posts/1x4-systolic-mac-fpga/vivado-device-layout.webp)
 
-### 4.3 On-Board Measurement
+### 4.3 Hardware Testing on the Board
 
-On 2026-11-14, at the RM lab, I connected the board and programmed the bitstream. The download cable got stuck once along the way: the Digilent Adept runtime bundled with Vivado is incompatible with Win11, and the board would not connect at all; I traced the problem layer by layer down to the driver level before pinning down the cause, and upgrading the runtime fixed it.
+On 2026-11-14, I connected the board in the RM Lab and programmed the bitstream. JTAG programming hit one snag: the older Digilent Adept runtime bundled with Vivado 2020.2 is incompatible with Windows 11, so the board refused to connect. Tracing the failure down to the USB driver layer pointed to the runtime, and upgrading Digilent Adept fixed it.
 
-Once programming worked, I powered up and pressed the on-board button repeatedly to trigger the 4 test cases; the 4 messages received by the serial assistant matched the expected values in Table 3 word for word — 4/4 passed on real hardware.
+Once the bitstream loaded, I powered the board up and stepped through all 4 test cases with the push-button. All 4 lines printed in the serial terminal matched Table 3 character for character: 4/4 passed on real hardware.
 
-![2026-11-14, on-board session at the RM lab: the DaVinci Pro powered up and running, power light and LED0 lit](/assets/img/posts/1x4-systolic-mac-fpga/field-photo-20261114.webp)
+![2026-11-14 hardware test session at the RM Lab: DaVinci Pro powered and running, with power LED and LED0 lit](/assets/img/posts/1x4-systolic-mac-fpga/field-photo-20261114.webp)
 
 ---
 
-## 5. Pitfalls, Boundaries, and What Comes Next
+## 5. Pitfalls, Boundaries, and Next Steps
 
-* **With timing violations, look at the composition before acting**: blindly inserting pipeline stages at the sight of negative slack easily wastes RTL edits and disrupts the original beat alignment. This time, after breaking out the 6.549ns of logic, 13.486ns of net delay, and the fanout of 25, physical optimization with `Performance_ExplorePostRoutePhysOpt` pulled the timing positive directly, and it passed without changing a line of code.
-* **When the download cable won't connect, don't only check the cables**: if Vivado cannot connect to the board on Win11, the problem is not necessarily the board or the cable — this time it was the old Digilent Adept runtime bundled with Vivado being incompatible with the system, and only upgrading the runtime opened the path.
-* **Simulation parameters must be scaled proportionally**: on the board, debounce waits 1,000,000 clock cycles (20ms) and the UART divider is 434; running XSim with the real parameters would stretch the waveform over tens of milliseconds and squeeze all the signals into a single line. In simulation I scaled debounce down to 32 cycles and the divider to 16, and the bench clock was 10ns rather than the board's 20ns, so times read off the plot must be converted to the bench's terms.
-* **The numbers for the three scales must not be mixed**: the generic synthesis result from 2026-11-08, done with Yosys on the core modules (`systolic_row` + `mac_pe`) (1859 cells / 227 flip-flops), involved no process-library mapping, timing analysis, or placement and routing; the 76 Cells / 447 Nets shown in the Vivado top-level schematic are node counts of the top-level view; neither equals the slice resource usage after final placement and routing on the XC7A100T.
-* **Flow and array boundaries**: this post goes as far as FPGA implementation and board bring-up; it does not include DRC/LVS sign-off from the ASIC flow (the 2×2 post is the one with the full open-source ASIC backend); the 4×4 array has so far only completed specification finalization, and has not yet entered RTL or on-board verification.
-* **An honest note on missing on-site evidence**: regrettably, on the day of the board session, 2026-11-14, I only photographed the board and the laptop project screens; the programming-success dialog, the moment the on-board LEDs lit up, and a screenshot of the 4 lines of serial-assistant output were not saved separately at the time. I state this plainly here rather than fabricating screenshots after the fact.
+* **Inspect path delay breakdown before editing RTL**: adding pipeline registers at the first sign of negative slack wastes RTL changes and risks breaking cycle alignment in a systolic datapath. Breaking the critical path into 6.549 ns of logic delay, 13.486 ns of net delay, and a fanout of 25 showed that routing was the real culprit, and `Performance_ExplorePostRoutePhysOpt` closed timing without changing a line of code.
+* **Check the JTAG driver stack, not just the cable**: when Vivado fails to detect a board on Windows 11, the cable or board may be fine. Here the outdated Digilent Adept runtime bundled with Vivado caused the failure, and updating the runtime restored JTAG access.
+* **Scale long counters in simulation, and track the timebase**: hardware debounce waits 1,000,000 cycles (20 ms) and the UART divider is 434. Running XSim at hardware counts would stretch the capture across tens of milliseconds and crush active transitions into an unreadable line. I scaled debounce to 32 cycles and the divider to 16 in simulation, with a 10 ns testbench clock rather than the board's 20 ns clock, so waveform timestamps must be read on the 10 ns simulation timebase.
+* **Do not mix cell counts from different abstraction levels**: the 2026-11-08 Yosys generic synthesis count on `systolic_row` + `mac_pe` (1859 cells, 227 flip-flops) had no target library mapping, STA, or place-and-route; the 76 Cells and 447 Nets shown on Vivado's top-level schematic count top-level view nodes; neither equals post-route slice utilization on the XC7A100T.
+* **Flow and array boundaries**: this post stops at FPGA implementation and board verification, with no ASIC DRC/LVS sign-off (covered in the separate 2×2 open-source ASIC backend post). The 4×4 array has a frozen specification only and has not entered RTL implementation or board testing.
+* **Missing lab captures**: during the 2026-11-14 lab session, I photographed the running board and laptop project window, but did not separately save screenshots of Vivado's programming-complete dialog, the LED transition itself, or the 4 output lines in the serial terminal. Stating that gap plainly here rather than recreating screenshots after the fact.
 
-In the end, this teaching-grade 1×4 array is still far from a real industrial-grade IC, but as a smallest runnable step, it let me walk the whole chain from RTL, simulation, and timing closure to FPGA bring-up. Afterwards I followed the same line and ran the 2×2 backend through with a fully open-source toolchain plus the SKY130 process library (see the other post for details); after mapping out the boundaries of the hardware ecosystem, the main line from here switches to AI Infra and CUDA operator optimization — a toolchain that is open-source and gives faster feedback — and I will keep writing down what I learn and putting out what I have done.
+This toy 1×4 array is still far from a production IC, but as a minimal working design it took me through the full loop from RTL, simulation, and timing closure to FPGA board bring-up. Afterward, I ran a 2×2 array through an open-source SKY130 ASIC backend toolchain (documented in a separate post). Having seen firsthand where the open-source hardware ecosystem stops, I am shifting my main focus to AI infrastructure and CUDA kernel optimization, where the toolchain is open and feedback loops are much faster. I will keep writing down what I learn and publishing what I build.
 
 ---
 
 ## 6. References
 
-* **Zhengdian Atom (ALIENTEK) DaVinci Pro official example projects**: pin assignments reference `10_flow_led`, `19_uart_loopback`, and the button examples; the pin-by-pin checklist is in the repository's `eda-fpga-prep/PART_AND_PINS.md`.
-* **Project code and simulation logs**: [github.com/lingquan11/systolic-mac-1x4](https://github.com/lingquan11/systolic-mac-1x4) (public repository, containing `rtl/mac_pe.v`, `rtl/systolic_row.v`, `fpga_top.v`, `tb_fpga_top.v`, `sim_result.log`).
+* **ALIENTEK (Zhengdian Atom) DaVinci Pro official example projects**: pin assignments were checked against `10_flow_led`, `19_uart_loopback`, and the push-button examples; the pin-by-pin checklist is in `eda-fpga-prep/PART_AND_PINS.md` in the repository.
+* **Project code and simulation logs**: [github.com/lingquan11/systolic-mac-1x4](https://github.com/lingquan11/systolic-mac-1x4) (public repository containing `rtl/mac_pe.v`, `rtl/systolic_row.v`, `fpga_top.v`, `tb_fpga_top.v`, and `sim_result.log`).

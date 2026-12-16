@@ -5,7 +5,7 @@ permalink: /en/
 lang: en
 ---
 
-This is where I write down what I have learned and put what I have built on display. It is written for future advisors, research groups, and peers — and for myself: wherever the writing does not flow, I have not really understood it yet.
+This is where I write down what I'm learning and share the projects I've built. I write it for prospective advisors, research groups, and peers, and just as much for myself: wherever I can't explain something cleanly on the page, I haven't really understood it yet.
 
 {% include home-hero-en.html %}
 

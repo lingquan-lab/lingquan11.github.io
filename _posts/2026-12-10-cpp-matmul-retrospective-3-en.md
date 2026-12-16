@@ -8,74 +8,66 @@ lang: en
 permalink: /en/2026/12/10/cpp-matmul-retrospective-3/
 ---
 
-Over the past month or so, I ran a series of progressive performance experiments on integer matrix multiplication in C++ (repository: `cpp-matmul-performance`), testing four variables in turn: loop order, blocking, compiler options, and SIMD vectorization.
+Over the past month or so, I have been working on integer matrix multiplication in C++ (repository: `cpp-matmul-performance`), changing one variable at a time: loop order, cache blocking, compiler flags, and finally SIMD vectorization.
 
-The purpose of this article is not to list optimization tricks, but to lay out the entire derivation and verification process in logical order: what hypothesis each step set out to verify, how the experiment controlled its variables, what the measured data was, why counterintuitive results appeared, and what the existing data can and cannot prove.
+Rather than listing optimization tricks, I want to walk through the work in the order it happened: what each step set out to test, how I controlled the variables, what the timings showed, and where the results ran against my intuition. I will also draw a clear line between conclusions the current data supports and ones it cannot.
 
-First, the experimental environment. All measured data below represents only this machine under specific conditions, and does not generalize directly to other hardware platforms:
+Every measurement here comes from one machine under one set of conditions, so the numbers do not automatically carry over to other hardware:
 
-* System and processor: Windows, Intel Core Ultra 7 255HX
-* Cache specifications (measured with Coreinfo64): L1D comes in two variants, 48KB (12-way) and 32KB (8-way); L1I is 64KB in both cases; L2 comes in two variants, 3MB (12-way) and 4MB (16-way); L3 is 30MB; the cache line is uniformly 64 bytes
-* Compiler: Visual Studio 2026 (18.11.1), MSVC 19.51.36260 x64; this machine's default code page is 936, so compiling UTF-8 source files requires the `/utf-8` flag, otherwise warning C4819 is triggered and compilation fails with C1018
-
-
+* OS and CPU: Windows, Intel Core Ultra 7 255HX
+* Cache sizes (measured with Coreinfo64): two L1D configurations, 48KB (12-way) and 32KB (8-way); 64KB L1I across cores; two L2 configurations, 3MB (12-way) and 4MB (16-way); 30MB L3; 64-byte cache lines throughout
+* Compiler: Visual Studio 2026 (18.11.1), MSVC 19.51.36260 x64. Because this machine defaults to code page 936, compiling UTF-8 source files requires `/utf-8`; without it, MSVC raises warning C4819 and fails with error C1018
 
 ---
 
-## 1. Experimental Prerequisites: First Get "Correct" and "Measured Accurately" Right
+## 1. Get the math right first, then measure cleanly
 
-Before comparing any optimization technique, two prerequisites must be satisfied: first, the optimized version must be mathematically exactly equivalent to the baseline; second, the timing differences must genuinely come from algorithmic or compiler changes, not from measurement error or from the compiler optimizing away useless computation. If these two prerequisites do not hold, the performance data that follows has no analytical value.
+Before comparing speeds, I locked down two things. First, every modified version had to produce the exact same result as the baseline. Second, any timing difference had to come from the change under test, not from measurement noise or the compiler stripping dead work. If either condition fails, the numbers afterward mean nothing.
 
-### 1. Time-Complexity vs. Actual-Runtime Boundaries
+### 1. Doubling n does not mean 8× the runtime
 
-For the naive triple loop over two `n×n` square matrices, the outer loop `i` iterates over `n` rows, the middle loop `j` over `n` columns, and the inner loop `k` performs `n` multiply-adds, so the dominant term of the core computation is `n³` (initializing `C` is `O(n²)` and does not change the order). When the side length doubles from `n` to `2n`, the amount of computation grows by a factor of `(2n)³/n³=8`.
+For a naive triple loop over two `n×n` square matrices, the outer loop `i` walks `n` rows, the middle loop `j` walks `n` columns, and the inner loop `k` runs `n` multiply-adds, giving a leading `n³` term (zeroing `C` is `O(n²)` and does not change the asymptotic order). Doubling the matrix dimension from `n` to `2n` multiplies the arithmetic work by `(2n)³/n³=8`.
 
-A logical boundary needs to be made clear up front: the factor of 8 is only the theoretical growth factor in the number of multiply-add operations; it does not mean the actual running time is also 8×. Actual runtime is jointly affected by cache hierarchy, compiler optimizations, and system scheduling, and must be determined experimentally.
+That factor of 8 applies only to the multiply-add count, not wall-clock runtime. Actual runtime also depends on the cache hierarchy, compiler optimizations, and OS scheduling, so you have to measure it rather than read it off the complexity formula.
 
-### 2. Layered Design of Correctness Checking
+### 2. How I checked correctness
 
-To prevent optimizations from introducing subtle logic errors, correctness checking is divided into three layers:
+To catch silent wrong-answer bugs during optimization, I split verification into three layers:
 
-* Special-matrix checks: in the early 2×2 verification stage, the zero matrix and the identity matrix were used to confirm that the basic accumulation logic is correct
-* Checksum: sum the result matrix `C` (later large-matrix versions added positional weights), for quickly screening out obvious errors; however, different matrices can produce the same checksum, so it cannot serve as a correctness proof on its own
-* Element-by-element comparison: after timing finishes, compare the result matrix item by item against an independently computed reference matrix; this is the final criterion
+* Special matrices: during early 2×2 checks, zero and identity matrices verified that basic accumulation worked
+* Checksum: summing all entries of `C` (with positional weights added later for large matrices) catches obvious corruption fast, though two different matrices can collide on the same checksum, so a checksum alone cannot prove correctness
+* Element-by-element comparison: after the timer stops, every entry of `C` is checked against an independently computed reference matrix; this check has the final say
 
+When I added automated tests later, I also used fault injection: once every test returned `PASS`, I deliberately broke a core boundary condition (corrupting the block-edge truncation or deleting the SIMD tail loop), checked that the test suite reported `FAIL`, and then reverted the break. That tests the test suite itself so an omitted condition doesn't let broken code pass silently.
 
+### 3. Timing rules
 
-In addition, when writing automated tests later on, I introduced a **fault injection** mechanism: after confirming that all tests `PASS`, deliberately break a core boundary condition (for example, corrupt the blocking truncation or delete the SIMD tail loop), confirm that the tests clearly report `FAIL`, and then revert. The purpose of this step is to verify that the tests themselves are effective, rather than passing vacuously because a condition was accidentally omitted.
+All benchmark comparisons follow the same timing rules to keep measurement noise down:
 
-### 3. Constraints on the Timing Methodology
-
-All comparison experiments follow these timing rules, to compress measurement noise as much as possible:
-
-* The clock source is uniformly the monotonic clock `std::chrono::steady_clock`
-* The timed interval wraps only the zeroing of `C` and the matrix multiplication itself; input initialization, checksums, element-by-element comparison, and output are all kept outside the timed region
-* A warm-up or pilot run is performed before formal measurement; for early small matrices, a single run is too short, so the repetition count is computed dynamically from the pilot timing to bring each sample's total duration to around 100ms before averaging per run; each configuration is measured with 5 samples and the median is taken
-* Core functions are marked `NOINLINE`, and after timing finishes the result matrix `C` is read (for the checksum, or accumulated into a `sink` output), to prevent the compiler from performing dead-code elimination
-* Abnormally high samples are retained, not discarded (for example, in Experiment 01 at `n=128` one sample was clearly elevated; the original value is preserved in the CSV)
-
-
+* Use the monotonic clock `std::chrono::steady_clock` throughout
+* Wrap only the zeroing of `C` and the matrix multiplication inside the timed region; keep input initialization, checksums, element-by-element verification, and I/O outside
+* Run a warm-up or pilot pass before formal timing; for early small matrices where a single call finishes too quickly, compute a dynamic repetition count from the pilot run so each sample lasts around 100ms before dividing out the per-multiply average, then collect 5 samples per configuration and take the median
+* Mark core kernels `NOINLINE` and read `C` after timing finishes (computing the checksum or accumulating into a `sink` output) so the compiler cannot eliminate the work as dead code
+* Keep high outliers rather than dropping them (for instance, one `n=128` sample in Experiment 01 spiked noticeably, and the raw value stays in the CSV)
 
 ---
 
 ## 2. Variable One: Loop Order (`ijk` vs. `ikj`)
 
-### 1. Problem and Theoretical Basis
+### 1. Memory layout and stride math
 
-With the algorithm's computational cost completely unchanged, how much does the runtime change if we only swap the middle and inner loop order (`ijk` changed to `ikj`, with the zeroing of `C` hoisted out of the loops to avoid overwriting accumulated values every time the `k` loop is entered)?
+With the total arithmetic unchanged, how much does runtime move if we only swap the middle and inner loops from `ijk` to `ikj` (hoisting the zeroing of `C` outside the loops so entering `k` doesn't overwrite earlier partial sums)?
 
-Derivation from the memory layout: two-dimensional arrays in C++ are stored contiguously by row. Taking `int B[256][256]` as an example, each `int` occupies 4 bytes; if the address of `B[0][0]` is `p`, then the address of `B[i][j]` is `p+(i×256+j)×4`, and the starting addresses of adjacent rows differ by 1024 bytes. Combined with this machine's 64-byte cache line, one cache line can hold 16 consecutive `int` values.
+Start from the memory layout. C++ stores 2D arrays contiguously by row. In `int B[256][256]`, each `int` takes 4 bytes; if `B[0][0]` sits at address `p`, then `B[i][j]` sits at `p+(i×256+j)×4`, putting adjacent row starts 1024 bytes apart. With a 64-byte cache line on this CPU, each cache line holds 16 consecutive `int` values.
 
-Comparing the inner-loop memory access patterns of the two orders:
+That layout gives the two loop orders very different inner loops:
 
-* In `ijk`, the inner variable is `k`; accessing `B[k][j]` strides by 1024 bytes each step, and the other 15 elements pulled into the cache line cannot be directly reused within the current inner loop
-* In `ikj`, `A[i][k]` is first extracted into the local variable `aik`; the inner variable is `j`, and accesses to `B[k][j]` and `C[i][j]` increase contiguously with a stride of 4 bytes, matching spatial locality
+* In `ijk`, the inner index is `k`. Reading `B[k][j]` jumps by 1024 bytes on every step, so the other 15 integers pulled in with that cache line go unused during the current inner loop
+* In `ikj`, `A[i][k]` is hoisted into a local scalar `aik` first, and the inner index is `j`. Reads from `B[k][j]` and updates to `C[i][j]` both step forward by 4 bytes at a time, giving good spatial locality
 
+### 2. Experiment 01 results
 
-
-### 2. Experimental Design and Measured Data
-
-In Experiment 01, `n=64, 128, 256` were tested within the same program, with 5 samples per configuration; odd-numbered samples measured `ijk` first and then `ikj`, and even-numbered samples reversed the order, to cancel out any bias from a fixed testing order. All 30 records passed element-by-element verification; the median results are as follows:
+Experiment 01 tested `n=64, 128, 256` inside one binary with 5 samples per configuration. Odd-numbered samples ran `ijk` before `ikj`, and even-numbered samples flipped the order so a fixed run sequence couldn't skew the comparison. All 30 records passed element-by-element verification. Median runtimes:
 
 | Size n | ijk median (ms) | ikj median (ms) | ijk÷ikj |
 | --- | --- | --- | --- |
@@ -83,25 +75,25 @@ In Experiment 01, `n=64, 128, 256` were tested within the same program, with 5 s
 | 128 | 1.375541 | 0.162732 | 8.45× |
 | 256 | 11.333944 | 1.207955 | 9.38× |
 
-Conclusion: `ikj` is 6.85–9.38× faster than `ijk` at all three sizes, and the larger the matrix, the more pronounced the gap.
+Across all three sizes, `ikj` runs 6.85–9.38× faster than `ijk`, and the gap widens as the matrix grows.
 
-### 3. Attribution Boundaries
+### 3. What these timings do not prove
 
-A strict distinction between "correlation" and "proof" is needed here: the measurement that `ikj` is faster **cannot by itself prove that it has fewer cache misses**. Wall-clock time is a composite result; besides cache hit rate, it also includes contributions from hardware prefetching and compiler optimizations (for example, contiguous access is more easily auto-vectorized by the compiler). Without hardware performance counter data, cache locality is only an explanation consistent with theoretical expectations, not direct empirical evidence.
+One reminder to myself here: faster wall-clock time for `ikj` cannot by itself prove fewer cache misses. Wall-clock time bundles cache hit rates together with hardware prefetching and compiler optimizations (unit-stride loops are much easier for a compiler to auto-vectorize). Without hardware performance counters, better cache locality remains a theoretically consistent explanation rather than direct empirical proof.
 
 ---
 
-## 3. Variable Two: Cross-Validation of Blocking and Compiler Options
+## 3. Variable Two: Blocking, and a Detour Through Compiler Flags
 
-### 1. Problem and Implementation Details
+### 1. Implementing six-loop blocking
 
-Since `ikj` exploits contiguous in-row access, the next question is: on top of `ikj`, can six-loop blocking (the outer loops split by `ii, jj, kk`, keeping `ikj` inside each block) further accelerate things by limiting the working set to improve temporal locality?
+Because `ikj` streams contiguously within rows, the natural follow-up question was whether adding six-loop cache blocking on top of `ikj` (outer loops tiled over `ii, jj, kk`, keeping `ikj` order inside each tile) could speed things up further by shrinking the active working set for better temporal locality.
 
-When implementing blocking, sizes that are not evenly divisible must have their upper bounds truncated with `min(start+b, n)` in all three dimensions. Taking `n=70, b=32` as an example, the starting points are 0, 32, 64 in turn; the last block's valid indices run from 64 to 69, with the end bound at 70. Early code used a fixed-capacity `256×256` static array; if the truncation were omitted, index 70 would not exceed the actually allocated array bounds, so the program would not crash — but it would already be illegally reading and writing memory outside the valid matrix. Therefore, **the program not crashing does not mean memory access is safe**; non-divisible cases must be covered by boundary tests and sentinel-value checks.
+When `n` is not divisible by the block size `b`, all three dimensions must clamp their upper bounds with `min(start+b, n)`. At `n=70, b=32`, block starts sit at 0, 32, and 64, so the final tile covers valid indices 64 through 69 with an upper bound of 70. Early versions of my code backed the matrices with fixed `256×256` static arrays; if you forget the `min` clamp there, index 70 stays within the allocated array and won't crash, yet the loop is already reading and writing memory outside the valid `70×70` matrix. No crash does not mean memory access is safe, so non-divisible sizes have to be covered by boundary tests and sentinel checks.
 
-### 2. Experiment 02 Measurements: Blocking Is Actually Slower at Small Sizes
+### 2. Experiment 02: Blocking is slower at small sizes
 
-At `n=64, 128, 256`, `ijk`, `ikj`, and blocking with `b=16, 32, 64` were compared within the same round (rotating the starting algorithm each round); all 75 records passed element-by-element verification, and the `n=70, b=32` boundary test was passed separately. The median runtime change of each blocked version relative to `ikj` is as follows (positive numbers mean slower):
+At `n=64, 128, 256`, I compared `ijk`, `ikj`, and blocked variants with `b=16, 32, 64` within each round, rotating which kernel ran first from round to round. All 75 logged runs passed element-by-element verification, and the `n=70, b=32` boundary test passed separately. Median runtime changes relative to `ikj` (positive means slower):
 
 | Size n | ikj median (ms) | b=16 vs. ikj | b=32 vs. ikj | b=64 vs. ikj |
 | --- | --- | --- | --- | --- |
@@ -109,11 +101,11 @@ At `n=64, 128, 256`, `ijk`, `ikj`, and blocking with `b=16, 32, 64` were compare
 | 128 | 0.150144 | +54.3% | +29.4% | +11.0% |
 | 256 | 1.154853 | +59.6% | +36.2% | +14.0% |
 
-The result is counterintuitive: except for `n=64, b=64`, which degenerates to a single block and is essentially on par with `ikj` (the sample intervals overlap), every other configuration is slower than `ikj`, and the smaller the block, the slower it is.
+The numbers went the opposite way from what I expected. Aside from `n=64, b=64`, which collapses into a single tile and ties `ikj` (their sample ranges overlap), every blocked configuration ran slower than `ikj`, and smaller tiles ran slower still.
 
-### 3. Cross-Validation: Ruling Out Compiler-Option Interference (Experiment 03)
+### 3. Experiment 03: Checking whether compiler flags were interfering
 
-To confirm whether the above results were influenced by compiler optimization settings, Experiment 03 used the same `blocking.cpp`, compiled separately with MSVC `/O2` (optimizations on) and `/Od` (optimizations off), and ran 4 rounds in the order `O2→Od→Od→O2`, for a total of 300 samples, all passing verification. Taking the `n=256` medians (in ms) as an example:
+My first suspicion was compiler optimization settings. Experiment 03 compiled the exact same `blocking.cpp` twice, once with MSVC `/O2` (optimizations enabled) and once with `/Od` (optimizations disabled), then ran 4 rounds in `O2→Od→Od→O2` order for 300 total samples, all passing verification. Here are the `n=256` medians (in ms):
 
 | Algorithm | Round 1 /O2 | Round 2 /Od | Round 3 /Od | Round 4 /O2 |
 | --- | --- | --- | --- | --- |
@@ -121,26 +113,23 @@ To confirm whether the above results were influenced by compiler optimization se
 | ikj | 1.311551 | 24.826940 | 22.779040 | 1.326341 |
 | blocked_64 | 1.480290 | 25.243020 | 22.457640 | 1.492861 |
 
-This comparison yields two clear conclusions, and raises one new question:
+That table settled one question and opened a new one:
 
-1. **Under `/O2`, blocking is still slower than `ikj`; Experiment 02's conclusion holds.** The reason can be computed directly from the working set versus hardware cache capacity: at `n=256`, a single `int` matrix is `256×256×4B=256KB`, and the total working set of the three matrices is only 768KB. This machine's 255HX has 3–4MB of L2 cache and 30MB of L3. The entire working set already resides fully in L2, with no significant capacity misses; forcing blocking at this point yields no additional reuse benefit, and instead adds three levels of outer-loop control overhead and shortens the inner loop, making smaller blocks slower.
+1. **Under `/O2`, blocking still trails `ikj`, so Experiment 02 holds up.** A quick working-set calculation explains why: at `n=256`, one `int` matrix takes `256×256×4B=256KB`, so all three matrices together take 768KB. The Ultra 7 255HX on this machine has 3–4MB of L2 and 30MB of L3. Because the whole 768KB working set already fits inside L2 without capacity misses, tiling buys no extra cache reuse; it only adds three outer loops of control overhead and chops the inner loop into short trips, hurting smaller tiles the most.
 
-
-2. **A new problem surfaces**: after switching to `/Od`, `ijk` slows down by only about 2.5–2.7× (from about 12ms to 31ms), while `ikj` slows down by about 17–19× (from about 1.3ms to 22.8–24.8ms), and the gap between them shrinks dramatically from nearly 9× to about 1.3×. This shows that `/O2` applies far stronger low-level optimization to `ikj` than to `ijk`; the specific mechanism cannot be guessed at, and must be verified later by examining the compiler's vectorization report and the assembly.
-
-
+2. **New question**: switching from `/O2` to `/Od` slows `ijk` down by only about 2.5–2.7× (roughly 12ms to 31ms), whereas `ikj` slows down by 17–19× (roughly 1.3ms to 22.8–24.8ms), shrinking the gap between `ijk` and `ikj` from nearly 9× to about 1.3×. Clearly `/O2` transforms `ikj` far more aggressively than `ijk`. I couldn't guess what it was doing under the hood; that had to wait until I inspected the vectorization report and assembly.
 
 ---
 
-## 4. Pushing to Larger Scales: Overflow Proof and a Performance Diagnosis Framework
+## 4. Scaling Up to n=2048: Preventing Overflow First
 
-Since the `n=256` working set is far smaller than the L2 and L3 caches, observing the cache capacity wall and the true behavior of SIMD requires scaling up to `n≤2048`, and refactoring the static two-dimensional arrays into one-dimensional `std::vector<int>` in row-major order (index `i*n+j`), i.e., `large-matrix.hpp`.
+Because `n=256` fits comfortably inside L2 and L3, hitting the cache capacity wall and testing SIMD properly meant scaling up to `n≤2048` and replacing fixed 2D static arrays with flat 1D row-major `std::vector<int>` buffers indexed as `i*n+j` (`large-matrix.hpp`).
 
-Before writing the large-matrix tests, two foundational problems must be solved first: the integer overflow risk at large scales, and the theoretical tools for analyzing the performance data later.
+Before benchmarking large matrices, I needed two things in place: a proof that 32-bit signed integers wouldn't overflow at `n=2048`, and clean diagnostic rules for reading the results afterward.
 
-### 1. Integer Overflow Derivation for n=2048
+### 1. Checking whether n=2048 overflows
 
-The early initialization formula `A[i][j]=i+j+1` inevitably overflows 32-bit signed `int` at `n=2048`, so I changed `fill_inputs` to:
+My earlier input initializer `A[i][j]=i+j+1` overflows 32-bit signed `int` at `n=2048`, so I rewrote `fill_inputs` as:
 
 ```cpp
 a_row[j] = (i * 3 + j * 5) % 9 - 4;
@@ -148,39 +137,35 @@ b_row[j] = (i * 7 + j * 2 + 1) % 9 - 4;
 
 ```
 
-The no-overflow proof is completed in four steps, ensuring that both the final result and all intermediate computations are legal:
+I checked in four steps that neither the final output nor any intermediate value can overflow:
 
-1. Single-element range: `i,j∈[0,n-1]` are both non-negative integers; the modulo-9 result lies strictly within `[0,8]`, and after subtracting 4, all elements of `A` and `B` fall in `[-4,4]`.
-2. Single-term product bound: from `|A[i·n+k]|≤4` and `|B[k·n+j]|≤4`, the absolute value of a single product term is at most `4×4=16`.
-3. Accumulation result and partial-sum bound: at `n=2048`, each element of `C` is the sum of 2048 terms. By the triangle inequality, for any first `m` terms (`1≤m≤2048`), the partial sum satisfies `|∑A_ik·B_kj|≤∑|A_ik·B_kj|≤16m≤16×2048=32768`; therefore not only is the final result safe, but the accumulation can never exceed the bound midway either.
-4. Initialization intermediate-value bound: at `n=2048`, i.e., `i,j≤2047`, the maximum values before the modulo are `2047×3+2047×5=16376` and `2047×7+2047×2+1=18424` respectively, both far below the 32-bit signed `int` limit of `2147483647`.
+1. Entry range: for non-negative integers `i,j∈[0,n-1]`, modulo 9 produces `[0,8]`, so subtracting 4 bounds every entry of `A` and `B` within `[-4,4]`.
+2. Single-product bound: since `|A[i·n+k]|≤4` and `|B[k·n+j]|≤4`, each product has magnitude at most `4×4=16`.
+3. Final sum and partial-sum bound: at `n=2048`, each entry of `C` sums 2048 terms. By the triangle inequality, any prefix sum of `m` terms (`1≤m≤2048`) satisfies `|∑A_ik·B_kj|≤∑|A_ik·B_kj|≤16m≤16×2048=32768`, so neither the final entry nor any partial sum along the way can overflow.
+4. Initializer intermediate bound: at `n=2048` (`i,j≤2047`), the largest pre-modulo values are `2047×3+2047×5=16376` and `2047×7+2047×2+1=18424`, both nowhere near the 32-bit signed `int` ceiling `2147483647`.
 
+Once the flat-buffer `matmul_ikj` and `matmul_blocked` kernels were written, correctness tests covered `n=1`, non-divisible `n=1000, b=64`, and block-larger-than-matrix `n=64, b=100`, backed by fault injection on the tile boundary clamp.
 
+### 2. Pinning down the diagnostic concepts first
 
-After implementing the large-matrix versions `matmul_ikj` and `matmul_blocked`, correctness tests covered cases such as `n=1`, the non-divisible `n=1000, b=64`, and block-larger-than-matrix `n=64, b=100`, and were validated by fault injection that corrupted the blocking boundary.
+Before starting the SIMD benchmarks, I reviewed CPU microarchitectural diagnosis models to keep four common traps straight:
 
-### 2. Establishing the Boundaries of CPU Performance Analysis
+* In the runtime identity `T≈I/(IPC×F)` (with `CPI=1/IPC`), dynamic instruction count `I`, instructions per cycle `IPC`, and effective frequency `F` must come from the same target and measurement interval, and model-derived times cannot substitute for measured wall-clock runtime
+* LLC miss rate is a ratio whereas miss count is an absolute count; a lower miss rate does not guarantee fewer total misses unless total access volume is checked alongside it
+* Bandwidth saturation and bandwidth contention are distinct; rising bandwidth utilization and a falling Memory Bound share can happen together, and achievable memory-level parallelism (MLP) is capped by data dependencies rather than the hardware ceiling
+* Top-down Pipeline Slots (`TotalSlots=Cycles×SlotsPerCycle`) are not CPU cycles and cannot be read as "cycles spent completely stalled"; SMT sibling threads contend for the front end, ROB, and execution ports on the same core, while separate physical cores still share the LLC and memory controller
 
-Before entering the SIMD experiments, I systematically went through CPU microarchitecture diagnostic models, and clarified several conceptual boundaries that are easily confused when analyzing performance data:
-
-* The basic runtime model is `T≈I/(IPC×F)` (with `CPI=1/IPC`); the dynamic instruction count `I`, instructions per cycle `IPC`, and effective frequency `F` must be aligned to the same target and statistical interval, and model-derived values cannot substitute for wall-clock measurements
-* The LLC miss rate is a relative ratio, while the miss count is an absolute number; a falling miss rate does not guarantee a falling total miss count, which must be checked against the total access volume
-* Bandwidth saturation and bandwidth contention are not equivalent; rising bandwidth utilization and a falling Memory Bound can occur simultaneously; the actual memory-level parallelism (MLP) is limited by data dependencies and does not equal the hardware's theoretical maximum
-* Pipeline Slots in the Top-down model (`TotalSlots=Cycles×SlotsPerCycle`) are not CPU cycles, nor can they be directly equated to "how many cycles were stalled"; SMT sibling threads on the same core compete for the front end, ROB, and execution ports, while different physical cores may still share the LLC and memory controller
-
-
-
-This framework makes clear what conclusions wall-clock time alone can and cannot support, and provides the analytical dimensions for dissecting the SIMD bottleneck in the next step.
+Keeping these rules straight serves one practical purpose: knowing upfront what wall-clock timings alone can and cannot prove before breaking down the SIMD results next.
 
 ---
 
-## 5. Variable Three: SIMD Vectorization and Assembly-Level Attribution
+## 5. Variable Three: SIMD, and Looking in the Assembly for Answers
 
-To answer the question left over from Section 3 (what exactly `/O2` did to `ikj`), and to verify the actual benefit of 8-wide 32-bit integer AVX2 vectorization, I designed Experiment 05.
+Experiment 05 set out to answer two questions: what `/O2` had actually done to `ikj` back in Section 3, and how much speedup handwritten 8-wide 32-bit integer AVX2 intrinsics would deliver.
 
-### 1. Handwritten AVX2 Implementation and Boundary Checking
+### 1. Handwritten AVX2
 
-A 256-bit register `__m256i` can hold 8 32-bit `int` values at once. In `matmul_ikj_avx2`, the outer loop broadcasts `A[i][k]` to 8 lanes via `_mm256_set1_epi32`, and the inner `j` loop steps 8 elements at a time, performing unaligned loads, 32-bit integer multiplication, addition-accumulation, and write-back; when fewer than 8 elements remain, a scalar tail loop fills in the rest:
+One 256-bit `__m256i` register holds eight 32-bit `int` lanes. In `matmul_ikj_avx2`, the `k` loop broadcasts `A[i][k]` across all 8 lanes via `_mm256_set1_epi32`, while the inner `j` loop advances by 8 elements per step: unaligned loads of `C` and `B`, 32-bit integer low-half multiply, vector addition into `c_vec`, and unaligned store back to `C`. Any remaining elements fewer than 8 fall through to a scalar tail loop:
 
 ```cpp
 const __m256i a_vec = _mm256_set1_epi32(aik);
@@ -201,21 +186,19 @@ for (; j < n; ++j) {
 
 ```
 
-The correctness tests selected four typical lengths: `n=5` (pure tail, never enters the vector loop), `n=39` (7 tail elements), `n=64` (evenly divisible, no tail), and `n=1001` (large size, 1 tail element). A fault injection was also performed — after deleting the tail loop, `n=1001` immediately reported `FAIL`, and after restoring it, CI passed.
+I tested four representative matrix sizes for correctness: `n=5` (tail loop only, never entering the vector body), `n=39` (7 tail elements), `n=64` (exact multiple of 8, no tail), and `n=1001` (large matrix with 1 tail element). I ran fault injection here too: deleting the tail loop made `n=1001` report `FAIL` immediately, and restoring it brought CI back to green.
 
-### 2. Locking In Predictions Before Measuring
+### 2. Locking in predictions before measuring
 
-To avoid reverse-engineering explanations from the data after the fact, I committed `prediction.md` separately before running the measurements, stating the expected speedup of handwritten `ikj_avx2` relative to the default `/O2` version of `ikj`, along with the reasoning:
+So I wouldn't rationalize the numbers after seeing them, I committed `prediction.md` before running the benchmarks, recording my predicted speedups for handwritten `ikj_avx2` over default `/O2` `ikj` and why:
 
-* `n=512`: predicted **2.0–3.5×** faster. A single matrix is 1MB and the working set basically stays in cache, leaning compute-bound; the assumption was that the default `/O2` would use at most 128-bit SSE2 (4-wide), or even conservatively degrade due to pointer aliasing, while handwritten AVX2 would steadily run 256-bit 8-wide
-* `n=1024`: predicted **1.5–2.5×** faster. The three matrices total 12MB, beginning to strain L2/L3 cache bandwidth; the memory-access share rises, partially offsetting the compute gain
-* `n=2048`: predicted **1.1–1.6×** faster. The three matrices total 48MB, exceeding the 30MB L3 capacity; since no blocking is applied, computing each row of `C` requires re-scanning 16MB of `B` from main memory, making it memory-bandwidth-bound and narrowing the speedup substantially
+* `n=512`: predicted 2.0–3.5× faster. One matrix is 1MB, so the working set stays mostly in cache and leans compute-bound. I assumed default `/O2` would top out at 128-bit SSE2 (4-wide), or fall back conservatively over pointer-aliasing uncertainty, whereas handwritten AVX2 would run 256-bit 8-wide throughout
+* `n=1024`: predicted 1.5–2.5× faster. Three matrices take 12MB and start stressing L2/L3 bandwidth, so memory stalls take a larger share of runtime and eat into the vector compute gain
+* `n=2048`: predicted 1.1–1.6× faster. Three matrices take 48MB, exceeding the 30MB L3 cache. Without blocking, every row of `C` re-streams 16MB of `B` from DRAM, shifting the bottleneck to main-memory bandwidth and compressing any SIMD speedup
 
+### 3. Experiment 05 results
 
-
-### 3. Experiment 05 Measured Data
-
-Measurement conditions: pinned to P-core logical processor 0 (mask 1), each configuration in a separate process, 1 warm-up run, 5 formal runs with the median taken; integer throughput computed as `GOPS=2·n³/median time` (since the data type is `int`, this is not called GFLOPS). Three configurations are compared: `ikj(/O2)`, `ikj(/O2 /arch:AVX2)`, and handwritten `ikj_avx2(/O2 /arch:AVX2)`:
+Benchmark setup: pinned to P-core logical processor 0 (affinity mask 1), isolated in a fresh process per configuration, 1 warm-up run, and median of 5 timed runs. Integer throughput is reported as `GOPS=2·n³/median time` (GOPS rather than GFLOPS since the data type is `int`). Comparing `ikj(/O2)`, `ikj(/O2 /arch:AVX2)`, and handwritten `ikj_avx2(/O2 /arch:AVX2)`:
 
 | Size n | ikj(/O2) GOPS (ms) | ikj(/O2 /arch:AVX2) GOPS (ms) | ikj_avx2(/O2 /arch:AVX2) GOPS (ms) | Handwritten ÷ /O2 |
 | --- | --- | --- | --- | --- |
@@ -223,27 +206,25 @@ Measurement conditions: pinned to P-core logical processor 0 (mask 1), each conf
 | 1024 | 20.763(103.430) | 26.281(81.711) | 24.488(87.695) | 1.18× |
 | 2048 | 8.138(2110.949) | 11.490(1495.190) | 9.108(1886.271) | 1.12× |
 
-The data presents two key facts:
+Two things jump out from the table:
 
-1. Handwritten 8-wide AVX2 is only 1.12–1.20× faster than the default `/O2`, far below 8×, and at `n=512` and `n=1024` it falls clearly below the predicted ranges.
-2. At all three sizes, handwritten `ikj_avx2` is slower than the compiler-auto-vectorized `ikj(/O2 /arch:AVX2)`, trailing by about 9.4 GOPS at `n=512`.
+1. Handwritten 8-wide AVX2 beats default `/O2` by only 1.12–1.20×, nowhere near 8×, and well below my predicted ranges at both `n=512` and `n=1024`.
+2. At all three sizes, handwritten `ikj_avx2` runs slower than `ikj(/O2 /arch:AVX2)` auto-vectorized by the compiler, trailing by about 9.4 GOPS at `n=512`.
 
+### 4. Checking the vectorization report and assembly
 
+C++ source alone cannot explain those numbers, so I pulled MSVC's `/Qvec-report` log and the emitted `.asm` listings.
 
-### 4. Layer-by-Layer Attribution Based on the Vectorization Report and Assembly
-
-To explain the above data, one cannot stop at the C++ source level; MSVC's `/Qvec-report` output and the generated `.asm` assembly code must be examined.
-
-First, the vectorization report: with or without `/arch:AVX2`, at line 32 of `large-matrix.hpp` (the inner `j` loop of `matmul_ikj`), the compiler explicitly reports:
+With or without `/arch:AVX2`, MSVC emits diagnostic `C5001` ("loop vectorized" in the Chinese compiler locale) on line 32 of `large-matrix.hpp`, the inner `j` loop of `matmul_ikj`:
 
 ```text
 large-matrix.hpp(32) : info C5001: 循环已向量化
 
 ```
 
-Next, compare the core loop `$LL10@matmul_ikj` in the two assembly outputs:
+Next, compare the inner loop label `$LL10@matmul_ikj` across the two `.asm` files.
 
-In `large-matrix-o2.asm`, generated with the default `/O2`, the compiler first inserts a runtime pointer-overlap check (confirming that the `c_row` and `b_row` ranges have no aliasing conflict), and after it passes, enters a **128-bit SSE (4-wide) + 4-way unrolled** main loop that processes 16 `int` values per iteration with `add eax, 16`:
+In `large-matrix-o2.asm` (default `/O2`), MSVC emits a runtime pointer-overlap check confirming `c_row` and `b_row` do not alias; when that check passes, execution enters a 128-bit SSE (4-wide), 4-way unrolled main loop that advances `add eax, 16` (16 `int`s per iteration), followed in sequence by three more unrolled 128-bit blocks at byte offsets `+16`, `+32`, and `+48`:
 
 ```asm
 $LL10@matmul_ikj:
@@ -259,7 +240,7 @@ $LL10@matmul_ikj:
 
 ```
 
-In `large-matrix-avx2.asm`, generated with `/O2 /arch:AVX2`, the compiler generates a **256-bit AVX2 (8-wide) + 4-way unrolled** main loop that processes 32 `int` values per iteration with `add eax, 32`, and fuses the memory reads directly into the memory operands of `vpmulld` and `vpaddd`:
+In `large-matrix-avx2.asm` (`/O2 /arch:AVX2`), MSVC emits a 256-bit AVX2 (8-wide), 4-way unrolled main loop advancing `add eax, 32` (32 `int`s per iteration), folds the loads directly into the memory operands of `vpmulld` and `vpaddd`, and follows immediately with two more unrolled 256-bit blocks at byte offsets `+64` and `+96`:
 
 ```asm
 $LL10@matmul_ikj:
@@ -274,51 +255,43 @@ $LL10@matmul_ikj:
 
 ```
 
-Checked against the assembly, all of the earlier anomalies receive a closed-loop explanation:
+Once the assembly is on the table, every odd result from earlier lines up:
 
-1. **The baseline is not scalar; the actual width difference is only 2×**: the default `/O2` already performs 128-bit vectorization automatically, combined with 4-way unrolling — it is not a scalar baseline. Therefore the theoretical width dividend of 256-bit over `/O2` is capped at 2×, not 8×. This also directly explains why, in Experiment 03, `/O2` sped `ikj` up by nearly 20× relative to `/Od`.
-2. **Memory-access pressure and the unrolling gap make the handwritten version lose to the compiler**: handwritten `ikj_avx2` does no manual loop unrolling, processes only 8 `int` values per iteration, and always performs 2 `loadu` operations (reading `B` and `C`) + 1 `storeu` (writing `C`). By contrast, the compiler-generated AVX2 version handles 32 `int` values per iteration, with a lower share of loop control and tighter instruction scheduling and memory-operand fusion, giving higher throughput when memory ports are the constraint.
-3. **Ruling out tail-loop interference**: the measured sizes 512, 1024, and 2048 are all multiples of 8, so the scalar tail executes 0 times and is not the source of the performance gap.
-4. **Hitting the memory bandwidth wall at large scale**: at `n=2048`, the three-matrix working set reaches 48MB (16MB per matrix), exceeding this machine's 30MB L3 cache. None of the three versions applies blocking, so computing each row of `C` requires re-scanning the whole of `B`; the bottleneck shifts entirely to memory bandwidth, all three versions' throughput falls back collectively to 8–11 GOPS, and the vector-width differences are almost entirely masked by memory access.
+1. **The `/O2` baseline was never scalar, so the vector-width step is 2×, not 8×.** Default `/O2` was already auto-vectorizing at 128 bits with 4-way unrolling. Moving to 256-bit registers doubles vector width at most (2×, not 8×). That also explains why `/O2` beat `/Od` on `ikj` by nearly 20× back in Experiment 03.
+2. **Handwritten intrinsics lost to the compiler on unrolling and load/store pressure.** My `ikj_avx2` loop wasn't unrolled: each iteration handles only 8 `int`s while issuing 2 unaligned loads (`B` and `C`) plus 1 unaligned store (`C`). MSVC's `/arch:AVX2` loop processes 32 `int`s per trip with lower loop overhead, tighter instruction scheduling, and fused memory operands, so it sustains higher throughput when load/store ports are the bottleneck.
+3. **The scalar tail played no role.** Sizes 512, 1024, and 2048 are all multiples of 8, so the scalar tail ran 0 times.
+4. **At `n=2048`, all three kernels hit the DRAM bandwidth wall.** Three `2048×2048` matrices occupy 48MB (16MB each), spilling past the 30MB L3 cache. Because none of the three versions tiles the loops, computing every row of `C` re-scans all of `B`, shifting the bottleneck to memory bandwidth. All three versions drop together to 8–11 GOPS, and memory stalls mask most of the vector-width difference.
 
+### 5. Checking my predictions against the data
 
+Comparing the measured ratios against `prediction.md` item by item:
 
-### 5. Prediction Reconciliation
-
-Checking the measurements against the `prediction.md` committed before measuring, item by item:
-
-* `n=512` (predicted 2.0–3.5×, measured 1.20×): the prediction was too high. The error was underestimating the default `/O2`'s ability to achieve 128-bit auto-vectorization with 4-way unrolling via the runtime aliasing check, while also ignoring the memory-port limit of "2 reads, 1 write" per iteration without blocking
-* `n=1024` (predicted 1.5–2.5×, measured 1.18×): the prediction was too high. Same reason as above; the 2× width ceiling, combined with a 12MB working set straining L2/L3 bandwidth, further compressed the speedup headroom
-* `n=2048` (predicted 1.1–1.6×, measured 1.12×): the prediction hit. The judgment that the 48MB working set exceeds L3 capacity and becomes memory-bandwidth-bound is consistent with the measurements
-
-
+* `n=512` (predicted 2.0–3.5×, measured 1.20×): overestimated. I underestimated default `/O2`'s ability to emit 4-way unrolled 128-bit SSE via runtime alias checks, and I overlooked how heavily the unblocked "2 loads + 1 store per iteration" pattern pressures memory ports
+* `n=1024` (predicted 1.5–2.5×, measured 1.18×): overestimated for the same reason. That 2× width ceiling, combined with a 12MB working set straining L2/L3 bandwidth, squeezed the remaining headroom further
+* `n=2048` (predicted 1.1–1.6×, measured 1.12×): within range. The 48MB working set spilling past L3 into memory-bandwidth limits matched what happened in measurement
 
 ---
 
-## 6. Summary: Conclusion Boundaries, Unfinished Items, and Next Steps
+## 6. Wrap-Up: Conclusions, Limitations, and Next Steps
 
-### 1. Core Conclusions Established by This Round of Experiments
+### 1. What these experiments establish
 
-Combining the results of Experiments 01, 02, 03, and 05, on the current hardware and MSVC 19.51 environment:
+Taken together across Experiments 01, 02, 03, and 05 on this CPU and MSVC 19.51:
 
-* **Loop order**: `ikj` changes the access pattern to `B` from cross-row striding to contiguous in-row access, making it 6.85–9.38× faster than `ijk` at `n=64–256`, and also makes it easier for the compiler to generate vectorized code
-* **Blocking**: when the working set is smaller than the L2 cache (`n≤256`, three matrices totaling 768KB), plain six-loop blocking brings no speedup; instead, the added loop-control overhead makes it 11%–60% slower, and smaller blocks are slower still
-* **SIMD**: under `/O2`, modern compilers already have runtime aliasing checks, auto-vectorization, and loop unrolling; without accompanying loop unrolling, a register-reuse micro-kernel, and cache blocking, mechanically handwriting AVX2 intrinsics not only fails to approach the theoretical width multiplier, but can be slower than the compiler's auto-vectorized result with `/arch:AVX2`
+* **Loop order**: `ikj` turns cross-row strides through `B` into contiguous row scans, running 6.85–9.38× faster than `ijk` at `n=64–256` and giving the compiler an inner loop it can readily auto-vectorize
+* **Blocking**: when the working set already fits inside L2 (`n≤256`, 768KB across three matrices), plain six-loop tiling brings no speedup; added loop-control overhead slows it down by 11%–60%, and smaller tiles lose more
+* **SIMD**: under `/O2`, modern compilers already emit runtime alias checks, auto-vectorization, and loop unrolling. Writing raw AVX2 intrinsics without loop unrolling, a register-reuse micro-kernel, and cache blocking stays far below the nominal lane multiplier and ran slower here than compiler auto-vectorization under `/O2 /arch:AVX2`
 
+### 2. Limitations, stated plainly
 
+These runs have real gaps, and none of the conclusions above should be stretched past them:
 
-### 2. Honest Boundaries and Experimental Limitations
+* **No hardware performance counters.** Every experiment recorded only wall-clock time and GOPS; I did not run Intel VTune or `perf` to measure actual cache misses or memory bandwidth. Explanations involving the L2/L3 capacity wall and DRAM bandwidth limits are inferences from cache sizes and working-set math, not direct counter readings.
+* **Incomplete power/thermal logging and high variance at `n=2048` in Experiment 05.** The laptop was plugged in on the "High performance" power plan and pinned to a P-core, yet a later audit showed the Windows power-mode overlay hadn't strictly locked to "Best performance," and I didn't log the laptop's `Fn+Q` thermal profile. At `n=2048`, sample spread was wide (`ikj avx2` hit 44.7% spread: its 5th sample spiked to 2087.508ms while the other four landed between 1419.866 and 1564.202ms). Taking the median blunts that spike, though multi-second runs clearly still picked up OS or thermal-throttling noise.
+* **Code authorship.** I wrote the core kernels (`fill_inputs`, `matmul_ikj`, `matmul_blocked`, and `matmul_ikj_avx2` in `large-matrix.hpp`), the overflow proof, the correctness tests and fault injection, the pre-benchmark predictions, and the assembly analysis myself. The timing harness `scale-sweep.cpp`, the batch and plotting scripts, and the earlier `blocking.cpp` driver were generated with AI assistance.
 
-Strictly speaking, this set of experiments has the following clear limitations and flaws, and the conclusions must not exceed these boundaries:
+### 3. Unfinished work and next steps
 
-* **Lack of hardware counter evidence**: all experiments collected only wall-clock time and GOPS; Intel VTune or `perf` was not run to collect actual cache miss counts and memory bandwidth. Therefore the explanations regarding the L2/L3 capacity wall and memory-bandwidth limits are reasonable inferences combining hardware specifications with working-set sizes, not direct counter measurements.
-* **Environment-recording flaws and high dispersion in Experiment 05**: during measurement the machine was plugged in, the "High performance" power plan was used, and execution was pinned to a P-core, but a later review found that the Windows power mode overlay had not strictly taken effect as "Best performance", and the laptop's Fn+Q thermal mode was not recorded; at the same time, the `n=2048` sample sets show large dispersion (the `ikj avx2` set reaches 44.7%, with the 5th sample spiking to 2087.508ms while the rest are 1419.866–1564.202ms); although the median suppresses the influence of extreme values, this indicates that significant system or thermal-throttling noise is still present over long runtimes.
-* **Code attribution note**: the core computation functions (`fill_inputs`, `matmul_ikj`, `matmul_blocked`, `matmul_ikj_avx2` in `large-matrix.hpp`), the overflow derivation, the correctness tests and fault injection, the pre-measurement predictions, and the assembly analysis were done by me personally; the timing framework `scale-sweep.cpp`, the batch and plotting scripts, and the earlier-organized `blocking.cpp` are auxiliary code generated with AI assistance.
+I shelved the planned Experiment 04 (a size sweep from `n=256` to `2048` to find where blocking starts beating `ikj`) while wrapping up SIMD, so it still hasn't been run. Following Chapter 11 of Algorithmica, pushing CPU matrix multiplication further would take more than plain six-loop tiling anyway: you need data packing plus a register-blocked micro-kernel that keeps `C` accumulators in registers instead of repeatedly loading and storing `C` on every inner-loop trip.
 
-
-
-### 3. Unfinished Items and Next Steps
-
-Experiment 04 from the original plan (a size sweep from `n=256→2048`, to verify at what `n` blocking starts to overtake `ikj`) was temporarily shelved during this round's SIMD wrap-up and has not yet been executed. Following the ideas in Chapter 11 of Algorithmica, if I continue digging into matrix multiplication on the CPU side, plain six-loop blocking alone is often not enough; data packing and a register-based micro-kernel are also needed, to keep the repeated read-modify-write of `C` entirely in registers and reduce the share of memory-access instructions in the inner loop.
-
-The CPU fundamentals stage (C0) of this repository wraps up here for now; the next step moves to CUDA SGEMM (the C1 campaign), carrying over the locality, blocking, and vectorization logic verified on the CPU this time, to continue cross-checking it against GPU Shared Memory blocking and `float4` vectorization.
+That wraps up the CPU fundamentals stage (C0) of this repository. Next up is CUDA SGEMM (stage C1), where I will test the same locality, blocking, and vectorization ideas against GPU Shared Memory blocking and `float4` vectorization.

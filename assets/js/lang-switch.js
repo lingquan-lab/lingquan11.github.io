@@ -5,6 +5,7 @@
  *   没有英文版的页面（标签、分类、归档、实验台）切到对方语言的首页。
  * - 默认英文：首次访问（localStorage 无 zq-lang）打开根路径时跳到 /en/；
  *   在切换入口点过之后按读者选择记住，不再自动跳。
+ * - 英文页（/en/...）在客户端同步本地化 Chirpy 左侧边栏与页脚署名，使首页/项目/关于导航保持在 /en/ 内。
  */
 (function () {
   'use strict';
@@ -49,13 +50,59 @@
     }
   } catch (e) {}
 
+  function localizeEnChrome() {
+    if (!isEn(path)) return;
+    var titleLink = document.querySelector('#sidebar .site-title a');
+    if (titleLink) {
+      titleLink.textContent = 'Lingquan · Engineering Notes';
+      titleLink.setAttribute('href', '/en/');
+    }
+    var avatarLink = document.querySelector('#sidebar #avatar');
+    if (avatarLink) {
+      avatarLink.setAttribute('href', '/en/');
+    }
+    var subtitle = document.querySelector('#sidebar .site-subtitle');
+    if (subtitle) {
+      subtitle.textContent = 'AI Infra, CUDA & Performance Engineering Notes';
+    }
+    var navMap = {
+      '/': { href: '/en/', label: 'HOME' },
+      '/projects/': { href: '/en/projects/', label: 'PROJECTS' },
+      '/about/': { href: '/en/about/', label: 'ABOUT' },
+      '/categories/': { href: '/categories/', label: 'CATEGORIES' },
+      '/tags/': { href: '/tags/', label: 'TAGS' },
+      '/archives/': { href: '/archives/', label: 'ARCHIVES' }
+    };
+    var navLinks = document.querySelectorAll('#sidebar ul.nav a.nav-link');
+    Array.prototype.forEach.call(navLinks, function (link) {
+      var href = link.getAttribute('href');
+      var cfg = navMap[href];
+      if (!cfg) return;
+      link.setAttribute('href', cfg.href);
+      var span = link.querySelector('span');
+      if (span) span.textContent = cfg.label;
+      if (path === cfg.href) {
+        var li = link.closest('.nav-item');
+        if (li) li.classList.add('active');
+      }
+    });
+    var footerLinks = document.querySelectorAll('footer a');
+    Array.prototype.forEach.call(footerLinks, function (fa) {
+      if ((fa.textContent || '').trim() === '颜俊臣') {
+        fa.textContent = 'Junchen Yan';
+      }
+    });
+  }
+
   function addToggle() {
     var en = isEn(path);
+    localizeEnChrome();
     var a = document.createElement('a');
     a.id = 'zq-lang-toggle';
     a.href = counterpart(path);
+    a.lang = en ? 'zh-CN' : 'en';
     a.textContent = en ? '中文' : 'EN';
-    a.setAttribute('aria-label', en ? '切换到中文版' : 'Switch to English');
+    a.setAttribute('aria-label', en ? 'Switch to Chinese (切换到中文版)' : '切换到英文版 (Switch to English)');
     a.addEventListener('click', function () {
       try {
         localStorage.setItem(PREF, en ? 'zh' : 'en');

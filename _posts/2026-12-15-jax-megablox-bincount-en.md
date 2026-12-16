@@ -8,9 +8,9 @@ lang: en
 permalink: /en/2026/12/15/jax-megablox-bincount/
 ---
 
-On 2026-12-15, my PR #43471 to jax-ml/jax was merged, fixing Issue #43465. The production change is tiny: one float32 `jnp.histogram` replaced by `jnp.bincount`.
+On 2026-12-15, my PR #43471 to jax-ml/jax was merged, fixing Issue #43465. The production diff is a single expression, replacing a float32 `jnp.histogram` call with `jnp.bincount`.
 
-The bug behind it is less obvious. At small scale nothing goes wrong. Once the tile count reaches the thousands, float bin edges round onto integers, discrete IDs land in the next bin, and the matmul silently skips some rows.
+At small tile counts nothing fails. Once the tile count reaches the thousands, float32 bin edges round onto exact integers, pushing discrete tile IDs into the next bin and causing the grouped matmul to silently skip rows.
 
 PR: [jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471), 1 commit, 2 files, +46/-8 lines.
 
@@ -18,19 +18,19 @@ PR: [jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471), 1 commit, 2 f
 
 ## 1. The problem
 
-Megablox grouped matmul (`jax/experimental/pallas/ops/tpu/megablox/gmm.py`) plans its schedule in `make_group_metadata`. Each of the `tiles_m` tiles gets visited at least once. When a group starts mid-tile, the shared tile needs an extra visit.
+Megablox grouped matmul (`jax/experimental/pallas/ops/tpu/megablox/gmm.py`) builds its tile schedule in `make_group_metadata`. Each of the `tiles_m` tiles is visited at least once, and whenever a non-empty group starts mid-tile, that shared tile needs an extra visit.
 
-For large `tiles_m`, that shared tile near the end was undercounted by one. The group starting inside it never visited the tile, so its rows there were silently skipped in gmm/tgmm. I reproduced this on CPU at `tiles_m` = 6000, 7000, and 10000.
+For large `tiles_m`, a shared tile near the end of the range was undercounted by one. Because the schedule omitted that group's visit to its starting tile, its rows inside that tile were silently skipped in `gmm` and `tgmm`. I reproduced this on CPU at `tiles_m` = 6000, 7000, and 10000.
 
 ---
 
 ## 2. Why the count went wrong
 
-The old code counted integer IDs with `jnp.histogram(partial_tile_ids, bins=tiles_m, range=(0, tiles_m - 1))`. An interval of length `tiles_m - 1` split into `tiles_m` bins gives a bin width of $1 - 1/\mathrm{tiles}_m$. The right edge of bin `tiles_m - 2` sits only `1/tiles_m` above the integer. At all three reproduced sizes that offset is below half a float32 ULP, so the edge rounds onto the integer itself.
+The old code counted discrete integer tile IDs with `jnp.histogram(partial_tile_ids, bins=tiles_m, range=(0, tiles_m - 1))`. Splitting an interval of length `tiles_m - 1` into `tiles_m` equal bins produces a theoretical bin width of $1 - 1/\mathrm{tiles}_m$. For bin $k = \mathrm{tiles}_m - 2$, the exact right edge is $k + 1/\mathrm{tiles}_m$, only $1/\mathrm{tiles}_m$ above the integer $k$. At all three reproduced sizes, that offset is smaller than half a float32 ULP, so round-to-nearest collapses the right edge onto $k$ itself.
 
-The ID then falls into the next bin. The shared tile loses a visit; the last tile gains one.
+Because histogram bins (except the last) are half-open `[left, right)`, integer ID $k$ fails `k < right_edge` and lands in bin `tiles_m - 1` instead. The shared tile loses a visit while the last tile gains a spurious one.
 
-| tiles_m | k | range | 1 ULP | 0.5 ULP | 1/tiles_m | rounded right edge |
+| tiles_m | k | float32 interval | 1 ULP | 0.5 ULP | 1/tiles_m | rounded right edge |
 |---|---|---|---|---|---|---|
 | 6000 | 5998 | [4096, 8192) | 1/2048 | 1/4096 | 1/6000 | 5998.0 |
 | 7000 | 6998 | [4096, 8192) | 1/2048 | 1/4096 | 1/7000 | 6998.0 |
@@ -48,23 +48,23 @@ The ID then falls into the next bin. The shared tile loses a visit; the last til
 +  tile_visits = jnp.bincount(partial_tile_ids, length=tiles_m) + 1
 ```
 
-Counting in integers removes the float conversion entirely. The sentinel ID `tiles_m` is dropped by the `length` bound, exactly as the old range filter dropped it.
+Counting directly in integers removes float conversion and bin-edge comparisons altogether. The `length=tiles_m` bound drops the sentinel ID `tiles_m`, matching the old `range=(0, tiles_m - 1)` filter.
 
 ---
 
 ## 4. Verification
 
-I added a CPU-runnable `MakeGroupMetadataTest`, parameterized over 6000/7000/10000. It checks three things: the starting group visits its shared tile, the total step count equals `tiles_m + 1`, and the global tile multiset matches exactly.
+I added a CPU-runnable `MakeGroupMetadataTest` parameterized over 6000, 7000, and 10000. It checks three invariants: the group starting mid-tile visits that shared tile, the total scheduled step count equals `tiles_m + 1`, and the global tile multiset matches `0..tiles_m - 1` plus one extra visit on the shared tile.
 
-All three sizes failed before the change and pass after it. I did not run the TPU kernel tests, and said so in the PR. AI assistance was disclosed per policy.
+All three sizes failed before the fix and passed after it. I did not run the TPU kernel tests and noted that in the PR, along with disclosing AI assistance per JAX policy.
 
 ---
 
 ## 5. What I take from this
 
-Don't count discrete integer IDs with a float interval operator. When swapping primitives, check that the sentinel path still behaves the same. Keep control-plane tests runnable without accelerator hardware, and lock global invariants rather than only the failing point. State what was tested and what was not.
+Discrete integer IDs should never be counted with a floating-point interval primitive; bounded non-negative integers belong in `bincount`. When swapping primitives, sentinel filtering needs an explicit equivalence check alongside normal inputs. Keeping control-plane scheduling tests runnable on CPU made it possible to test `tiles_m = 10000` without a TPU, and checking the full multiset locked down global invariants rather than a single point assertion (where -1 and +1 cancel out in the total count). What was tested and what was skipped belong in the PR description side by side.
 
-Review was quiet: zero comments, approval from jakevdp ("Looks great, thanks!") about two hours after submission, then a merge by copybara-service[bot].
+Review was quick: zero comments, approval from jakevdp ("Looks great, thanks!") about two hours after submission, and copybara-service[bot] merged it shortly after.
 
 ---
 

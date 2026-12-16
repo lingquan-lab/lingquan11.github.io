@@ -46,10 +46,15 @@ def parse_front(text: str):
     meta["tags"] = [t.strip() for t in m.group(1).split(",")] if m else []
     m = re.search(r"^image:\s*\n\s+path:\s*(\S+)", head, re.M) or re.search(r"^image:\s*(\S+)", head, re.M)
     meta["image"] = m.group(1) if m else ""
+    m = re.search(r"^permalink:\s*(\S+)", head, re.M)
+    meta["permalink"] = m.group(1).strip("'\"") if m else ""
     return meta, body
 
 
-def permalink(post: Path) -> str:
+def permalink(post: Path, meta: dict | None = None) -> str:
+    if meta and meta.get("permalink"):
+        p = meta["permalink"]
+        return f"{SITE}{p}" if p.startswith("/") else f"{SITE}/{p}"
     y, mo, d, slug = re.match(r"(\d{4})-(\d{2})-(\d{2})-(.+)\.md$", post.name).groups()
     return f"{SITE}/{y}/{mo}/{d}/{slug}/"
 
@@ -168,7 +173,7 @@ def main():
     meta, body = parse_front(post.read_text(encoding="utf-8"))
     outdir = Path("_export") / post.stem
     outdir.mkdir(parents=True, exist_ok=True)
-    url = permalink(post)
+    url = permalink(post, meta)
     md = convert(body, url, outdir, a.tables)
     dst = outdir / f"{a.platform}.md"
     dst.write_text(md, encoding="utf-8")

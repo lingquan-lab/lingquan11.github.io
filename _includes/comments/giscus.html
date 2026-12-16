@@ -5,7 +5,7 @@
     const themeMap = Theme.newThemeMap('light', 'transparent_dark');
     const initTheme = themeMap[Theme.resolvedTheme];
 
-    let lang = '{{ site.comments.giscus.lang | default: lang }}';
+    let lang = '{% if page.lang == "en" %}en{% else %}{{ site.comments.giscus.lang | default: lang }}{% endif %}';
     {%- comment -%} https://github.com/giscus/giscus/tree/main/locales {%- endcomment -%}
     if (lang.length > 2 && !lang.startsWith('zh')) {
       lang = lang.slice(0, 2);

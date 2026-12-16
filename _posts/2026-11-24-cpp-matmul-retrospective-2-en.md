@@ -11,90 +11,92 @@ lang: en
 permalink: /en/2026/11/24/cpp-matmul-retrospective-2/
 ---
 
-## 1. Problem and Background: From Timing Phenomena to an Attribution Gap
+## 1. What part (1) left unfinished
 
-Continuing from "Matrix Multiplication Retrospective (1)": in the Day 5 and Day 7 measurements, merely changing the loop order (`ijk` to `ikj`) made the 256-order case 9.38× faster, but at orders 64–256 the three blocking variants were almost uniformly slower than `ikj` (only `blocked_64` at order 64 was 2.1% faster). At the time I held to one explanatory boundary — total elapsed time can only rank speed, it cannot prove whether cache misses increased or decreased.
+Part (1) left an awkward result behind. In the Day 5 and Day 7 runs, switching from `ijk` to `ikj` made `n=256` run 9.38× faster, yet across `n=64–256` all three blocked variants lost to `ikj` almost across the board (only `blocked_64` at `n=64` came out 2.1% faster). I stopped short of guessing why at the time: wall-clock runtime tells you which version is faster, not whether cache misses went up or down.
 
-Once you have a set of performance phenomena, the truly hard part is the next step: how to break a phenomenon down into testable hypotheses, how to audit the definitions of the metrics, and how to design controlled experiments that separate "correlation" from "causation" instead of attributing causes by staring at timings and going by feel. On Day 8 I stopped and wrote no new code, and instead worked through this whole approach to CPU performance diagnosis and microarchitecture experiment methodology. This post follows the analysis logic itself: **phenomenon → model → metric audit → experiment design → worked calculations → technical boundaries**.
+What blocked me wasn't the C++ code, but how to investigate next. Once you have a timing anomaly, how do you break it into testable hypotheses? How do you check a metric's definition before trusting it? And how do you design controlled runs that separate correlation from causation instead of staring at timings and guessing? On Day 8 I wrote no new code and worked through CPU performance diagnosis and microarchitectural experiment design from scratch. Below is the order in which the pieces clicked for me: start from the observation, decompose it with a model, audit the metric definitions, design the controlled runs, verify the reasoning on worked examples, and state where the boundaries sit.
 
 ---
 
-## 2. Performance Model and Metric Audit
+## 2. Performance model and metric audit
 
-### 2.1 The Basic Performance Decomposition
+### 2.1 Decomposing runtime first
 
-Wall-clock time is a mixed result; the first step of attribution is to decompose it into three observable quantities:
+Wall-clock time lumps everything together. The first step in attribution is splitting it into three measurable quantities:
 
 $$T \approx \frac{I}{IPC \times F}, \qquad CPI = \frac{1}{IPC}$$
 
-where $I$ is the number of dynamically executed architectural instructions, $IPC$ is the number of architectural instructions completed per cycle, $F$ is the effective frequency, and $T$ is an approximation of the CPU execution time.
+where $I$ is the number of dynamically executed architectural instructions, $IPC$ is architectural instructions completed per cycle, $F$ is effective clock frequency, and $T$ approximates CPU execution time.
 
-This formula directly rules out one line of attribution logic: a drop in elapsed time does not necessarily mean cache reuse or microarchitectural execution efficiency improved ($IPC$ rose); it could also be that the dynamic instruction count $I$ fell, or the frequency $F$ rose. Using the formula requires the same target and the same measurement interval as premises, and model-derived values must not be passed off as independent wall-clock measurements.
+That equation immediately rules out a common shortcut: faster runtime does not automatically mean better cache reuse or higher $IPC$. Executing fewer dynamic instructions $I$ or running at a higher effective frequency $F$ cuts elapsed time too. Two rules apply whenever you use this equation: all three terms must come from the same target over the same measurement interval, and a value calculated from the model cannot be passed off as an independent wall-clock measurement.
 
-### 2.2 Auditing Miss Counts, Miss Rates, and Counting Scope
+### 2.2 Miss counts vs. miss rates
 
-The easiest things to conflate in cache investigation are miss counts and miss rates:
-* **A miss count is an absolute quantity; a miss rate is a relative proportion**. A falling miss rate (say from 5% to 4.5%) does not guarantee that the total number of misses falls — if the total number of accesses grows at the same time, the absolute number of misses can absolutely rise.
-* **Audit the definition of any counter metric before using it**. Check at least four things: the total number of accesses (what the denominator is), the hardware event definition, the counting scope (single process, single thread, a designated core, or the whole system), and whether event multiplexing was triggered. Comparing numbers without checking their definitions produces ratios with no explanatory power.
+Miss count and miss rate are the easiest pair to conflate in cache debugging. One is an absolute count; the other is a ratio. Watching a miss rate drop from 5% to 4.5% sounds like progress, yet if total memory accesses grow at the same time, the absolute number of misses can still go up.
 
-### 2.3 Bandwidth, Latency, and MLP
+Before trusting any hardware counter, I now verify four things first: the denominator (what counts as a total access), the exact hardware event definition, the counting scope (single process, single thread, a specific core, or system-wide), and whether event multiplexing kicked in. Comparing counter ratios without checking those four definitions explains nothing.
 
-Memory-side attribution cannot just look at "whether bandwidth is saturated". Bandwidth saturation and bandwidth contention are not the same thing: even if average memory bandwidth utilization is below the hardware's sustainable ceiling (say only 55%), there can still be burst peaks, local resource contention, request queueing, or increased per-access latency.
+### 2.3 Bandwidth, latency, and MLP
 
-Another common misconception is to merge bandwidth utilization and Memory Bound into a single dimension. Memory bandwidth utilization measures the throughput dimension of the bus moving data, while Memory Bound is a classification of pipeline slots limited by memory-related factors. When concurrent access capability improves, it is entirely possible to see "memory bandwidth utilization up + Memory Bound share down" at the same time.
+On the memory side, checking whether bandwidth is saturated is not enough. Bandwidth saturation and bandwidth contention are two different things: even at 55% average bandwidth utilization, well below the hardware's sustainable ceiling, a workload can still hit burst peaks, local resource contention, request queueing, or higher per-access latency.
 
-Concurrency is described by MLP, the parallelism of memory requests simultaneously in flight. With consistent measurement definitions, the queueing relation can be approximated as $N=\lambda W$ ($N$ the average number of outstanding requests, $\lambda$ the average completion rate, $W$ the average request latency). There are two boundaries here: the maximum concurrency the hardware supports is not equal to the MLP a program can actually issue (data dependencies cap the number of independent requests), and doubling MLP does not mean overall execution speed doubles proportionally (see main-line note 07 in the repository for details).
+Bandwidth utilization and Memory Bound should not be lumped together either. Bandwidth utilization measures how much data the memory bus moves per unit time, whereas Memory Bound counts the share of pipeline slots stalled waiting on memory. When a program issues more overlapping memory accesses, bandwidth utilization can climb while the Memory Bound share drops at the exact same time.
 
-### 2.4 Top-Down Pipeline Slots and the Denominator Question
+That concurrency is captured by memory-level parallelism (MLP), the number of memory requests in flight at once. Under consistent measurement definitions, Little's Law approximates the queueing relation as $N=\lambda W$ ($N$ is average outstanding requests, $\lambda$ is average completion rate, and $W$ is average request latency). Two caveats matter here: the hardware's maximum supported concurrency is not the MLP a program can actually sustain, since data dependencies cap independent requests; and doubling MLP does not automatically double overall execution speed (see note 07 in the repository for details).
 
-Going one level deeper into the CPU core, Top-down analysis keeps accounts in pipeline slots:
+### 2.4 Top-down pipeline slots: check the denominator first
+
+One level deeper inside the core, Top-down analysis accounts for execution in pipeline slots:
 
 $$TotalSlots = Cycles \times SlotsPerCycle$$
 
-When diagnosing bottlenecks with this system, there are two definition traps that are very easy to fall into:
-* **Pipeline Slots are not CPU cycles and cannot be directly called Stall Cycles**. A superscalar processor has multiple issue slots within the same cycle, and different slots in the same cycle can belong to different categories, so the total slot count cannot be converted back into "how many cycles the CPU was completely stalled".
-* **IPC and Retiring Slots use different counting definitions, so percentages must be checked against their denominators**. $IPC$ counts architectural instructions, while Retiring Slots count retired uops; converting between them requires the average number of uops per architectural instruction, $U$:
+Two definitional traps are easy to hit here:
+
+* **Pipeline Slots are not CPU cycles and cannot be called Stall Cycles.** A superscalar core issues across multiple slots per cycle, and slots within the same cycle can fall into different categories. No matter how large a slot count looks, you cannot divide it back into "how many cycles the CPU spent completely stalled."
+* **IPC and Retiring Slots count different things, so check every percentage's denominator.** $IPC$ counts architectural instructions, whereas Retiring Slots count retired uops. Converting between them requires $U$, the average number of uops per architectural instruction:
 
 $$RetiringRatio \approx \frac{IPC \times U}{SlotsPerCycle}$$
 
-When looking at the Memory Bound or Core Bound percentages in a Top-down report, first confirm whether the denominator is total slots or the interior of Backend Bound, and check the event definitions for the specific CPU microarchitecture.
+Before reading Memory Bound or Core Bound percentages in a Top-down report, verify whether the denominator is total pipeline slots or only Backend Bound slots, and check the exact event definitions for that CPU microarchitecture.
 
-### 2.5 SMT and Core-Side Resource Contention
+### 2.5 SMT and core-side resource contention
 
-If the LLC miss rate and MLP are basically unchanged but $IPC$ drops noticeably, suspicion should shift from the last-level cache to the core interior: SMT sibling threads share execution ports, the ROB, the scheduler, and the front end, while different physical cores still share the LLC, the memory controller, and the package power budget. Note that unchanged LLC metrics do not rule out effects from L1/L2, the I-Cache, the uop cache, the TLB, and request queueing; finer-grained comparisons are in main-line note 07 in the repository.
+One pattern is worth singling out: if LLC miss rate and MLP stay nearly unchanged while $IPC$ drops noticeably, suspicion should move from last-level cache to resources inside the core. SMT sibling threads share execution ports, the ROB, the scheduler, and the front end, whereas separate physical cores still share the LLC, the memory controller, and the package power budget. Even unchanged LLC metrics do not rule out L1/L2, I-Cache, uop cache, TLB, or request-queueing effects; finer-grained checks are covered in note 07 in the repository.
 
 ---
 
-## 3. Experiment Design and Measurement Alignment
+## 3. Experiment design and measurement alignment
 
-### 3.1 Interference Control and Variable Decoupling
+### 3.1 Controlling interference and decoupling variables
 
-In the Day 5 experiment in "Retrospective (1)", I used odd/even alternation to guard against run-order bias. But if background load, dynamic frequency scaling, or microarchitectural contention is present, alternating order alone is not enough; a controlled experiment must explicitly isolate interference:
-* **Guard against thermal throttling and order drift**: warm up thoroughly, randomize or alternate the test order, and record effective frequency, temperature, and scheduling metrics at the same time, so that monotonically rising temperature does not smuggle thermal throttling into the A/B comparison.
-* **Decouple cache contention from bandwidth contention**: a single comparison run coming out slower cannot be characterized directly; you need to vary the background program's working-set size and observe whether the target program's LLC miss rate and elapsed time change with it (a dose response), and then remove the large working set to verify that performance reversibly falls back.
-* **Affinity controls**: when investigating SMT and cross-core interference, fix and record thread affinity, and run graded comparisons: no background load → SMT sibling thread → another physical core → SMT disabled if necessary.
+In the Day 5 benchmark in part (1), alternating odd and even runs guarded against run-order drift. Once background load, dynamic frequency scaling, or microarchitectural contention is present, alternating run order alone is not enough; interference has to be isolated explicitly:
 
-### 3.2 The 2×2 Factorial Experiment and the Interaction Term
+* **Guard against thermal throttling and order drift**: warm up thoroughly, randomize or alternate run order, and log effective frequency, temperature, and scheduling metrics alongside runtime so a steady climb in temperature doesn't quietly introduce thermal throttling into an A/B comparison.
+* **Separate cache contention from bandwidth contention**: a single slower run against background load cannot tell you which resource is contended. Vary the background program's working-set size to see whether the target's LLC miss rate and runtime track it (a dose response), then remove the large working set and verify that both return to baseline.
+* **Pin thread affinity**: when testing SMT and cross-core interference, lock and record thread affinity across four stages: no background load, load on the SMT sibling thread, load on another physical core, and with SMT disabled if needed.
 
-When memory pressure and compute pressure exist at the same time, single-factor comparisons cannot reveal their coupling effect; a 2×2 factorial experiment is needed to split the main effects from the interaction term. Let the four conditions be A (no pressure), B (memory pressure), C (compute pressure), and D (dual pressure); the interaction term on the additive scale is defined as:
+### 3.2 The 2×2 factorial experiment and interaction terms
+
+When memory pressure and compute pressure act at the same time, changing one factor at a time misses how they couple. Separating main effects from coupling takes a 2×2 factorial design. With four conditions A (no pressure), B (memory pressure), C (compute pressure), and D (both pressures), the interaction term on an additive scale is:
 
 $$Interaction = T_D - T_B - T_C + T_A$$
 
-Whether an interaction exists, and how large it is, depends on the analysis scale chosen in advance (an additive model or a multiplicative independence model). At the experiment-design stage you must specify the analysis scale first, then collect multiple rounds of samples with blocked repetitions and randomized order — not run the data first and then pick whichever model flatters the interaction.
+Whether an interaction exists, and how large it looks, depends on the scale chosen beforehand (additive vs. multiplicative independence). Lock in that analysis scale during experiment design, then collect multiple rounds with blocked replication and randomized order. Picking whichever scale flatters the interaction after seeing the data only fools yourself.
 
-### 3.3 `perf` Counting Scopes and Investigation Discipline
+### 3.3 `perf` counting scopes and debugging order
 
-`perf` has five basic counting-scope forms by statistical object — process (`perf stat -- ./prog`), PID (`-p`), TID (`-t`), whole system (`-a`), and designated CPU (`-C`) — chosen by target thread and isolation needs (details in main-line note 07 in the repository).
+`perf` supports five basic counting scopes depending on what you target: a spawned process (`perf stat -- ./prog`), an existing PID (`-p`), a thread ID (`-t`), the whole system (`-a`), or specific CPUs (`-C`), chosen according to thread layout and isolation needs (details in note 07 in the repository).
 
-Once a counter result looks anomalous, investigate in this four-step order: first check the counting scope and whether multiplexing occurred → split user mode from kernel mode → check `context-switches`, `cpu-migrations`, and `page-faults` → only then look at the program's own execution path. In concrete measurement practice, a single core interval at the 100μs level is too short and too noisy; use in-process or in-thread measurement, warm-up plus batched repetition, and read `instructions` and `cycles` simultaneously within the same event group while avoiding multiplexing, so that the counters and the timing are strictly aligned to the same object and the same interval.
+When counter numbers look off, I follow a fixed four-step check: first verify the counting scope and whether multiplexing occurred; next separate user space from kernel space; then inspect `context-switches`, `cpu-migrations`, and `page-faults`; and only after that examine the program's own code path. In practice, a single timed kernel around 100μs is too short and noisy. Measure inside the process or thread, warm up and batch repetitions, and read `instructions` and `cycles` together in the same event group without multiplexing so counters and timers align to the exact same target and interval.
 
 ---
 
-## 4. Worked Teaching Examples and the Three-Layer Conclusion Format
+## 4. Worked teaching examples and a three-layer report format
 
-This section contains no measurements from my own machine; the three tables below are all worked teaching examples from the Day 8 study process, used to demonstrate model decomposition, interaction-term calculation, and how to read slot accounting — **all are teaching examples, not measurements**.
+None of the numbers in this section were measured on my machine. The three tables below are worked teaching examples from Day 8 practicing model decomposition, interaction-term arithmetic, and pipeline-slot accounting; I am stating that upfront so nobody cites them as benchmark results.
 
-### 4.1 Performance Model Calculation and Contribution Decomposition
+### 4.1 Decomposing contributions in the runtime model
 
 #### Table 1 Worked calculation of $T \approx I/(IPC \times F)$ (teaching example, not measured)
 
@@ -103,13 +105,14 @@ This section contains no measurements from my own machine; the three tables belo
 | A | 1,000,000 | 2.0 | 4GHz | 125μs |
 | B | 800,000 | 2.1 | 4GHz | About 95.238μs |
 
-From A to B, the derived elapsed time drops by about 23.81%, and the throughput performance ratio is about 1.3125 (an improvement of about 31.25%). Splitting the total reduction of about 29.762μs into two steps shows where the contributions come from:
-1. **Contribution of the reduced instruction count**: $I$ drops from 1,000,000 to 800,000, holding $IPC=2.0$ constant, and the time drops from 125μs to 100μs — a reduction of 25μs, about 84% of the total reduction.
-2. **Contribution of the microarchitecture/memory improvement**: at $I=800,000$, $IPC$ rises from 2.0 to 2.1, and the time drops from 100μs to about 95.238μs — a reduction of about 4.762μs (about 4.8μs), about 16% of the total reduction.
+Moving from A to B cuts derived runtime by about 23.81% and raises throughput by a factor of about 1.3125 (about 31.25%). Breaking the roughly 29.762μs savings into two steps shows where the gain comes from:
 
-The decomposition directly refutes the intuitive judgment that "the 24% speedup was mainly because the cache got better": in this worked example, the reduced instruction count is the main source of the gain, and the IPC improvement is only secondary. At the same time, restating the definitional boundary — the 95.238μs above is a model-derived value and must not be passed off as an independent wall-clock measurement.
+1. **Fewer instructions**: dropping $I$ from 1,000,000 to 800,000 at a fixed $IPC=2.0$ lowers time from 125μs to 100μs, saving 25μs (about 84% of the total drop).
+2. **Higher IPC**: at $I=800,000$, raising $IPC$ from 2.0 to 2.1 lowers time from 100μs to about 95.238μs, saving about 4.762μs (roughly 4.8μs, or about 16% of the total drop).
 
-### 4.2 2×2 Factorial Experiment Interaction Calculation
+That breakdown overturns an easy gut reaction ("24% faster must mean better cache behavior"). In this worked example, cutting dynamic instructions accounts for most of the gain, while the IPC bump is secondary. One boundary still holds: 95.238μs is calculated from the model and cannot be treated as an independent wall-clock measurement.
+
+### 4.2 Interaction arithmetic in a 2×2 factorial design
 
 #### Table 2 2×2 factorial experiment calculation (teaching example, not measured)
 
@@ -120,17 +123,17 @@ The decomposition directly refutes the intuitive judgment that "the 24% speedup 
 | C | Compute pressure | 108μs |
 | D | Dual pressure | 130μs |
 
-Computing the interaction term under the additive model:
+Under the additive model, the interaction term is:
 
 $$Interaction = 130 - 110 - 108 + 100 = 12\text{ }\mu\text{s}$$
 
-Predicting the dual-pressure time under the multiplicative independence model:
+Under the multiplicative independence model, the predicted dual-pressure runtime is:
 
 $$T_{D,\text{pred}} = 100 \times 1.10 \times 1.08 = 118.8\text{ }\mu\text{s}$$
 
-The dual-pressure example measurement is 130μs, which is 12μs above the additive no-interaction expectation (118μs) and 11.2μs above the multiplicative independence expectation (118.8μs), indicating that the two pressures combined produced a superlinear amplification effect; whether the interaction is reported as 12μs or 11.2μs depends on the analysis scale specified before the experiment.
+The dual-pressure example runtime of 130μs sits 12μs above the additive no-interaction baseline (118μs) and 11.2μs above the multiplicative independence baseline (118.8μs). Combining the two pressures amplifies slowdown superlinearly. Whether you report the interaction as 12μs or 11.2μs depends on the scale chosen before collecting data, which is why Section 3.2 insists on fixing that scale upfront.
 
-### 4.3 Pipeline Slots Calculation
+### 4.3 Pipeline-slot accounting
 
 #### Table 3 Pipeline Slots calculation (teaching example, not measured, 4 slots/cycle)
 
@@ -141,35 +144,36 @@ The dual-pressure example measurement is 130μs, which is 12μs above the additi
 | Memory Bound Slots | 320,000 | 345,600 |
 | Core Bound Slots | 400,000 | 691,200 |
 
-Computing shares against total slots: in the baseline group, Memory Bound is 20% and Core Bound is 25%; in group C, after total cycles rise by 8%, the Memory Bound share stays at 20% (345,600/1,728,000), while Core Bound slots jump to 691,200 and its share rises to 40%. This pattern supports the explanation of "intensified core-side resource contention", but per the definitions in Section 2.4, slots are only attribution counts — they cannot be converted back into a number of completely stalled cycles, and a rise in Core Bound alone cannot directly establish that the bottleneck is the ROB or some particular execution port.
+Measured against total slots, the baseline sits at 20% Memory Bound and 25% Core Bound. In Group C, total cycles climb by 8%; Memory Bound stays at 20% (345,600/1,728,000), while Core Bound jumps to 691,200 slots, or 40%. That shift points toward heavier contention for core-internal resources. Even so, per Section 2.4, slots are attribution counts rather than completely stalled cycles, and a rise in Core Bound alone cannot prove whether the bottleneck sits in the ROB or on a particular execution port.
 
-### 4.4 The Three-Layer Conclusion Format for Technical Reports
+### 4.4 Three-layer conclusion format for future reports
 
-To prevent correlations from being written up as unique causes, all subsequent performance analysis reports follow a uniform three-layer structure:
-1. **Confirmed facts**: metric changes directly observed or strictly accounted for (e.g., instruction count down 20%, IPC up 5%, Core Bound share rising from 25% to 40%).
-2. **Supported explanations**: mechanism inferences consistent with the direction of multiple metric groups (e.g., the reduced instruction count is the main source of the gain; group C better fits core-side resource contention), explicitly labeled as "supported explanations" rather than final verdicts.
-3. **Unknown factors**: variables not yet collected or isolated (e.g., the exact instruction-type composition, instantaneous bandwidth peaks, branch misprediction rate, I-Cache hit rate, power and dynamic frequency reduction, etc.).
+To keep correlations from getting written up as proven single causes, I structure every subsequent performance report in three layers:
 
-Today's material passed the comprehensive assessment (the 10-item acceptance checklist is in the repository's `day08-record.md`), but it must be stated honestly: that assessment came from tutoring Q&A, and does not mean I have independently completed a real `perf` hardware-counter collection.
+1. **Confirmed facts**: directly measured or strictly accounted metric changes, such as instruction count down 20%, IPC up 5%, or Core Bound rising from 25% to 40%.
+2. **Supported explanations**: mechanism hypotheses consistent with multiple metrics moving together (for instance, fewer instructions driving most of the speedup, or Group C pointing to core-side resource contention), labeled as supported explanations rather than final proof.
+3. **Unknown factors**: variables not yet measured or isolated, such as instruction mix, burst bandwidth peaks, branch misprediction rate, I-Cache hit rate, or power and thermal frequency drops.
+
+The Day 8 material passed a 10-item review checklist (logged in `day08-record.md` in the repository), though I want to be upfront about what that means: the review was a tutoring Q&A on methodology, not an independent `perf` hardware-counter run of my own.
 
 ---
 
-## 5. Common Misconceptions, Technical Boundaries, and the Link to the Next Post
+## 5. Common pitfalls, scope boundaries, and what comes next
 
-* **Slots cannot be treated as Stall Cycles, and Core Bound cannot directly indict a microarchitectural component**: slots within the same cycle can be split among categories; a rise in Core Bound only narrows the scope to the core side, and whether it is specifically the ROB, the scheduler, or the execution ports must be verified further with affinity controls and finer-grained hardware events.
-* **Average bandwidth not being saturated does not rule out a memory bottleneck, and an MLP change does not automatically prove causation**: a 55% average bandwidth utilization can hide burst peaks and queueing latency; an MLP rise may also just be a side effect of other changes, and one cannot jump straight to a causal conclusion.
-* **`task-clock` in multithreaded programs cannot be directly compared with wall-clock**: in a single-threaded task, `task-clock` can be compared directly with wall-clock time; in a multithreaded program, `task-clock` is the sum of each thread's CPU time and can absolutely exceed wall-clock, so it must be interpreted together with the thread count.
-* **Example numbers never enter the official results CSV**: teaching calculations are for validating the reasoning framework; real benchmark and counter data go into a separate archive directory, physically isolated from the examples. This boundary will apply equally to CUDA operator performance tuning later on.
-* **Undone items and record gaps are left blank honestly**: real `perf` hardware-counter collection was not done today; it is left for later, to be run properly on my own machine following the measurement discipline of Section 3. Neither the specific study date of Day 8 nor the standalone MSVC toolset version number is recorded in the repository, so they remain missing here — not backfilled, not guessed.
-* **Link to the next post**: "Matrix Multiplication Retrospective (1)" answered who is faster, loop order or blocking, at orders 64–256; this post supplies the analytical ruler for going from timing to microarchitectural diagnosis. As for the compiler-option comparison (`/O2` vs. `/Od`) and SIMD vectorization, those are left to "Matrix Multiplication Retrospective (3)", to be taken apart under the same framework when the C++ matrix multiplication repository is wrapped up.
+* **Slots are not Stall Cycles, and Core Bound does not pinpoint a hardware unit.** Slots within a single cycle can split across categories. A higher Core Bound share only narrows suspicion to the core; telling the ROB, scheduler, and execution ports apart takes affinity controls and finer-grained hardware events.
+* **Unsaturated average bandwidth does not rule out memory bottlenecks, and an MLP shift does not prove causation on its own.** A 55% average bandwidth figure can still hide burst peaks and queueing latency, and a higher MLP can appear as a byproduct of other code changes.
+* **In multithreaded runs, `task-clock` cannot be compared directly against wall-clock time.** They match on a single thread, whereas in a multithreaded workload `task-clock` sums CPU time across threads and can easily exceed wall-clock time, so interpret it alongside thread count.
+* **Worked-example numbers never go into official result CSVs.** Teaching examples exist to sanity-check the math; real benchmarks and counter logs live in separate archive directories. I plan to keep that same wall in place later when tuning CUDA kernels.
+* **Unfinished work and missing records stay blank.** I did not run real `perf` hardware-counter collection on Day 8; that remains to be run on my own machine under the rules in Section 3. Neither the exact calendar date of the Day 8 study session nor the standalone MSVC toolset version is recorded in the repository, so both stay blank here without guesswork or backfilling.
+* **Where part (3) picks up.** Part (1) measured how loop order and blocking performed across `n=64–256`; this post sets up the diagnostic rules for moving from wall-clock timings to microarchitecture. Compiler flags (`/O2` vs. `/Od`) and SIMD vectorization come next in "Matrix Multiplication Retrospective (3)," where I wrap up the C++ matrix multiplication repository under this same framework.
 
 ---
 
 ## 6. References
 
 * **Experiment repository and Day 8 documents**: [github.com/lingquan11/cpp-matmul-performance](https://github.com/lingquan11/cpp-matmul-performance)
-  * Main-line study notes: [`journey/notes/07-cpu-performance-diagnosis.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/notes/07-cpu-performance-diagnosis.md)
-  * Acceptance record and boundaries: [`journey/archive/notes/day08-record.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/notes/day08-record.md)
-  * Visible conversation record: [`journey/archive/notes/day08-dialogue-record.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/notes/day08-dialogue-record.md)
-  * Method study report: [`journey/archive/experiments/reports/day08-performance-analysis.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/experiments/reports/day08-performance-analysis.md)
-  * Material completeness check: [`journey/archive/notes/supplements/day08-completeness-check.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/notes/supplements/day08-completeness-check.md)
+  * Core study notes: [`journey/notes/07-cpu-performance-diagnosis.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/notes/07-cpu-performance-diagnosis.md)
+  * Review record and scope boundaries: [`journey/archive/notes/day08-record.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/notes/day08-record.md)
+  * Q&A dialogue log: [`journey/archive/notes/day08-dialogue-record.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/notes/day08-dialogue-record.md)
+  * Methodology study report: [`journey/archive/experiments/reports/day08-performance-analysis.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/experiments/reports/day08-performance-analysis.md)
+  * Completeness check: [`journey/archive/notes/supplements/day08-completeness-check.md`](https://github.com/lingquan11/cpp-matmul-performance/blob/archive-2026-11-23/journey/archive/notes/supplements/day08-completeness-check.md)

@@ -19,7 +19,7 @@
 </div>
 {%- if h.array -%}
 <figure class="zq-array" data-zq-array>
-<canvas role="img" aria-label="{{ h.array.caption }}: activations stream in from the left staggered by cycle, partial sums accumulate downward row by row, results flow out at the bottom"></canvas>
+<canvas role="img" aria-label="{{ h.array.caption }}: activations stream in from the left staggered by cycle, partial sums accumulate downward row by row, and results flow out at the bottom"></canvas>
 <figcaption><span class="zq-array-status" data-zq-status>{{ h.array.caption }}</span><span class="zq-array-ctl"><span class="zq-array-clk">cycle <b data-zq-cycle>00</b></span><button type="button" data-zq-step hidden>Step</button><button type="button" data-zq-toggle aria-pressed="false">Pause</button></span></figcaption>
 </figure>
 {%- endif -%}
@@ -30,12 +30,12 @@
   面板也是网格里的一格（占满一行）：宽屏排在三个数字下面，窄屏由脚本把它排到被点的那张卡片后面。
 {%- endcomment -%}
 {%- for s in h.stats -%}
-<a class="zq-stat" href="{{ s.url | relative_url }}" style="--i: {{ forloop.index0 }}"{% if s.spec %} data-zq-spec="zq-spec-{{ forloop.index0 }}"{% endif %}><span class="zq-stat-value">{{ s.value }}</span><span class="zq-stat-label">{{ s.label }}</span>{% if s.spec %}<span class="zq-stat-more" aria-hidden="true">Method & sources</span>{% endif %}</a>
+<a class="zq-stat" href="{{ s.url | relative_url }}" style="--i: {{ forloop.index0 }}"{% if s.spec %} data-zq-spec="zq-spec-{{ forloop.index0 }}"{% endif %}><span class="zq-stat-value">{{ s.value }}</span><span class="zq-stat-label">{{ s.label }}</span>{% if s.spec %}<span class="zq-stat-more" aria-hidden="true">Method &amp; sources</span>{% endif %}</a>
 {%- endfor -%}
 {%- for s in h.stats -%}
 {%- if s.spec -%}
-<div class="zq-spec" id="zq-spec-{{ forloop.index0 }}" role="region" aria-label="{{ s.value }} 的Method & sources" hidden>
-<div class="zq-spec-head"><span class="zq-eyebrow">Method & sources · {{ s.value }}</span><button type="button" class="zq-spec-close" aria-label="Close">×</button></div>
+<div class="zq-spec" id="zq-spec-{{ forloop.index0 }}" role="region" aria-label="Method and sources for {{ s.value }}" hidden>
+<div class="zq-spec-head"><span class="zq-eyebrow">Method &amp; sources · {{ s.value }}</span><button type="button" class="zq-spec-close" aria-label="Close">×</button></div>
 <dl>
 {%- for r in s.spec -%}
 <dt>{{ r.k }}</dt><dd>{{ r.v }}</dd>

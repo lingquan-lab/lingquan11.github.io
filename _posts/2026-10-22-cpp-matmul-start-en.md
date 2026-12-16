@@ -8,12 +8,10 @@ lang: en
 permalink: /en/2026/10/22/cpp-matmul-start/
 ---
 
-I have set up a personal project repository on Github.
+I set up a new personal project repository on GitHub.
 
-The project is a C++ matrix multiplication performance experiment project — targeting the most core computational workload of NPUs.
+It covers a series of C++ matrix multiplication performance experiments focused on the core compute workload behind NPUs. Working through it lets me study how AI accelerators work while reinforcing my foundational coursework.
 
-This project lets me solidly reinforce the content of my foundational courses while studying the principles of AI accelerators.
-
-I will update the project progress on a regular daily basis. If things go smoothly, it can be wrapped up by mid-December. If you are interested, feel free to give it a star ⭐ or follow along with the detailed process and try it hands-on yourself.
+I plan to post progress updates every day and wrap up by mid-December if things go smoothly. If you're interested, feel free to leave a star ⭐ or follow the step-by-step notes in the repository and try the experiments yourself.
 
 Project repository: [cpp-matmul-performance](https://github.com/lingquan11/cpp-matmul-performance)

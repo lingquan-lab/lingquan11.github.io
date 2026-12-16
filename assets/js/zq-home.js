@@ -383,6 +383,7 @@
       }
 
       // 月份分界：竖虚线 + 底部刻度
+      var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       var d = new Date((t0 + TZ) * 1000);
       var y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1;
       var firstX = null;
@@ -396,12 +397,12 @@
         var xm = X(tm);
         if (firstX === null) firstX = xm;
         el('line', { class: 'zq-tr-grid', x1: xm, y1: top, x2: xm, y2: height - axisH + 4 }, svg);
-        if (!hitsNow(xm + 4, xm + 34)) el('text', { class: 'zq-tr-axis', x: xm + 4, y: height - 6 }, svg).textContent = EN ? (mo + 1) + '' : (mo + 1) + '月';
+        if (!hitsNow(xm + 4, xm + 34)) el('text', { class: 'zq-tr-axis', x: xm + 4, y: height - 6 }, svg).textContent = EN ? MONTHS[mo] : (mo + 1) + '月';
         mo++;
       }
       // 起点所在的月份也标出来（离第一条分界线太近就不标，免得字叠在一起）
       if ((firstX === null || firstX - x0 > 44) && !hitsNow(x0, x0 + 30)) {
-        el('text', { class: 'zq-tr-axis', x: x0, y: height - 6 }, svg).textContent = EN ? (d.getUTCMonth() + 1) + '' : (d.getUTCMonth() + 1) + '月';
+        el('text', { class: 'zq-tr-axis', x: x0, y: height - 6 }, svg).textContent = EN ? MONTHS[d.getUTCMonth()] : (d.getUTCMonth() + 1) + '月';
       }
 
       // 时钟线：半周期取整数天，保证每段至少约 5px
