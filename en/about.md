@@ -5,7 +5,7 @@ permalink: /en/about/
 lang: en
 ---
 
-I'm Junchen Yan (Lingquan / 零醛 online), a first-year Electronic Information undergraduate at Southeast University.
+I'm Justin Yan (Lingquan / 零醛 online), a first-year Electronic Information undergraduate at Southeast University.
 
 I'm focusing on AI infrastructure, specifically CUDA and operator optimization: feedback loops are fast, results can be verified in public, and the open-source ecosystem is strong.
 
@@ -19,7 +19,7 @@ Public repository: `cpp-matmul-performance`. Completed correctness checks, timin
 
 **Upstream open-source AI infrastructure contributions** (since Dec 2026, ongoing)
 
-Four upstream PRs merged into `main`: [NVIDIA/cccl #13180](https://github.com/NVIDIA/cccl/pull/13180) (preserving cv-qualifiers across host `std::pointer_traits` specializations in Thrust and libcudacxx), [jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471) (replacing a `float32` histogram with `jnp.bincount` in Megablox grouped matmul tile scheduling), [deepspeedai/DeepSpeed #9303](https://github.com/deepspeedai/DeepSpeed/pull/9303) (widening Triton `layer_norm` row offsets to `int64` to prevent `int32` pointer overflow on large tensors), and [sgl-project/sglang #57264](https://github.com/sgl-project/sglang/pull/57264) (validating packaged file completeness before symlinking the shared FlashInfer JIT source cache). Thirty-two additional upstream PRs are under review across vLLM, FlashInfer (with [#10790](https://github.com/flashinfer-ai/flashinfer/pull/10790) and [#10818](https://github.com/flashinfer-ai/flashinfer/pull/10818) maintainer-approved), Triton, Apache TVM, TensorRT-LLM, Megatron-LM, OpenXLA/XLA, and related projects, alongside 50 upstream peer PR reviews.
+Five upstream PRs merged into `main`: [NVIDIA/cccl #13180](https://github.com/NVIDIA/cccl/pull/13180) (preserving cv-qualifiers across host `std::pointer_traits` specializations in Thrust and libcudacxx), [jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471) (replacing a `float32` histogram with `jnp.bincount` in Megablox grouped matmul tile scheduling), [deepspeedai/DeepSpeed #9303](https://github.com/deepspeedai/DeepSpeed/pull/9303) (widening Triton `layer_norm` row offsets to `int64` to prevent `int32` pointer overflow on large tensors), and [sgl-project/sglang #57264](https://github.com/sgl-project/sglang/pull/57264) (validating packaged file completeness before symlinking the shared FlashInfer JIT source cache). Thirty-two additional upstream PRs are under review across vLLM, FlashInfer (with [#10790](https://github.com/flashinfer-ai/flashinfer/pull/10790) and [#10818](https://github.com/flashinfer-ai/flashinfer/pull/10818) maintainer-approved), Triton, Apache TVM, TensorRT-LLM, Megatron-LM, OpenXLA/XLA, and related projects, alongside 50 upstream peer PR reviews.
 
 **1×4 systolic array MAC unit** (completed independently)
 

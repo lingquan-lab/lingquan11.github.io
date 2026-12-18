@@ -4,7 +4,7 @@ title: 关于
 permalink: /about/
 ---
 
-我是颜俊臣，网名零醛。东南大学电子信息类大一。
+我是Justin Yan，网名零醛。东南大学电子信息类大一。
 
 方向切换为AI Infra，落点CUDA+算子优化。理由很简单：反馈快、结果能公开验证，开源生态好。
 
@@ -18,7 +18,7 @@ permalink: /about/
 
 **AI Infra 上游开源贡献**（2026年12月起，持续推进）
 
-已有4个上游PR合入主干：[NVIDIA/cccl #13180](https://github.com/NVIDIA/cccl/pull/13180)（修复Thrust与libcudacxx在宿主机`std::pointer_traits::rebind`特化下的`const`/`volatile`限定符丢失）、[jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471)（将Megablox分组矩阵乘tile调度中的`float32`直方图替换为`jnp.bincount`）、[deepspeedai/DeepSpeed #9303](https://github.com/deepspeedai/DeepSpeed/pull/9303)（将Triton `layer_norm`行偏移拓宽为`int64`以消除大张量`int32`指针溢出）、[sgl-project/sglang #57264](https://github.com/sgl-project/sglang/pull/57264)（在软链共享FlashInfer JIT源码缓存前校验打包文件完整性）。另有32个在审PR覆盖vLLM、FlashInfer（其中[#10790](https://github.com/flashinfer-ai/flashinfer/pull/10790)与[#10818](https://github.com/flashinfer-ai/flashinfer/pull/10818)已获维护者批准待合入）、Triton、Apache TVM、TensorRT-LLM、Megatron-LM、OpenXLA/XLA等项目，并参与了50个上游PR的代码审阅。
+已有5个上游PR合入主干：[NVIDIA/cccl #13180](https://github.com/NVIDIA/cccl/pull/13180)（修复Thrust与libcudacxx在宿主机`std::pointer_traits::rebind`特化下的`const`/`volatile`限定符丢失）、[jax-ml/jax #43471](https://github.com/jax-ml/jax/pull/43471)（将Megablox分组矩阵乘tile调度中的`float32`直方图替换为`jnp.bincount`）、[deepspeedai/DeepSpeed #9303](https://github.com/deepspeedai/DeepSpeed/pull/9303)（将Triton `layer_norm`行偏移拓宽为`int64`以消除大张量`int32`指针溢出）、[sgl-project/sglang #57264](https://github.com/sgl-project/sglang/pull/57264)（在软链共享FlashInfer JIT源码缓存前校验打包文件完整性）。另有32个在审PR覆盖vLLM、FlashInfer（其中[#10790](https://github.com/flashinfer-ai/flashinfer/pull/10790)与[#10818](https://github.com/flashinfer-ai/flashinfer/pull/10818)已获维护者批准待合入）、Triton、Apache TVM、TensorRT-LLM、Megatron-LM、OpenXLA/XLA等项目，并参与了50个上游PR的代码审阅。
 
 **1×4脉动阵列乘加单元**（独立完成）
 
